@@ -1,7 +1,7 @@
 {
-	"passed": 28,
+	"passed": 29,
 	"failed": 0,
-	"known_failures": 4,
+	"known_failures": 3,
 	"tests": [
 		{"id": "source/read-write", "status": "pass"},
 		{"id": "effect/runs-and-cleans-up", "status": "pass"},
@@ -30,7 +30,7 @@
 		{"id": "bug/effect-destroyed-by-an-earlier-effect", "status": "pass"},
 		{"id": "effect/nested-updates", "status": "pass"},
 		{"id": "bug/untrack-error", "status": "pass"},
-		{"id": "bug/for-keys-false", "status": "known_failure", "note": "upstream bug: a false value counts as removed"},
+		{"id": "bug/for-keys-false", "status": "pass"},
 		{"id": "bug/destroyed-animations-stop", "status": "known_failure", "note": "upstream bug: springs and lerps of a destroyed scope stay active"},
 		{"id": "bug/lerp-without-time", "status": "known_failure", "note": "upstream bug: 0 / 0 when the first step takes no time"},
 		{"id": "bug/children-return-nothing", "status": "known_failure", "note": "upstream bug: a child function that returns nil and then children again loses track of them"},

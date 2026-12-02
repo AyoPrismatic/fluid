@@ -485,7 +485,7 @@ test("bug/untrack-error", scoped(function()
 	eq(runs, 2)
 end))
 
-known("bug/for-keys-false", "upstream bug: a false value counts as removed", scoped(function()
+test("bug/for-keys-false", scoped(function()
 	local input, made = source({ a = false }), 0
 	local out = fluid.for_keys(input, function(_, key)
 		made += 1
