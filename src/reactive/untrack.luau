@@ -10,9 +10,13 @@ local function untrack<T>(source: () -> T): T
 	local effect = scope.effect
 	scope.effect = false :: any
 
-	local value = source()
+	local ok, value = pcall(source)
 
 	scope.effect = effect
+
+	if not ok then
+		error(value, 0)
+	end
 
 	return value
 end

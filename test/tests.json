@@ -1,7 +1,7 @@
 {
-	"passed": 27,
+	"passed": 28,
 	"failed": 0,
-	"known_failures": 5,
+	"known_failures": 4,
 	"tests": [
 		{"id": "source/read-write", "status": "pass"},
 		{"id": "effect/runs-and-cleans-up", "status": "pass"},
@@ -29,7 +29,7 @@
 		{"id": "bug/effect-after-destroy", "status": "pass"},
 		{"id": "bug/effect-destroyed-by-an-earlier-effect", "status": "pass"},
 		{"id": "effect/nested-updates", "status": "pass"},
-		{"id": "bug/untrack-error", "status": "known_failure", "note": "upstream bug: an error inside untrack() stops the tracking of the effect for good"},
+		{"id": "bug/untrack-error", "status": "pass"},
 		{"id": "bug/for-keys-false", "status": "known_failure", "note": "upstream bug: a false value counts as removed"},
 		{"id": "bug/destroyed-animations-stop", "status": "known_failure", "note": "upstream bug: springs and lerps of a destroyed scope stay active"},
 		{"id": "bug/lerp-without-time", "status": "known_failure", "note": "upstream bug: 0 / 0 when the first step takes no time"},

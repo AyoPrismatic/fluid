@@ -471,7 +471,7 @@ test("effect/nested-updates", scoped(function()
 	deepEq(log, { "b 20", "one 2", "two 2" })
 end))
 
-known("bug/untrack-error", "upstream bug: an error inside untrack() stops the tracking of the effect for good", scoped(function()
+test("bug/untrack-error", scoped(function()
 	local s, t, runs = source(1), source(1), 0
 	fluid.effect(function()
 		runs += 1
