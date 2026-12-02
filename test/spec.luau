@@ -409,7 +409,7 @@ test("spring/passes-the-target-downwards", scoped(function()
 	eq(value() < 9.995, true, tostring(value()))
 end))
 
-known("bug/spring-sleeps-while-moving-down", "upstream bug: only positive velocities keep a spring awake", scoped(function()
+test("bug/spring-sleeps-while-moving-down", scoped(function()
 	local goal = source(10)
 	local value, control = fluid.spring(goal, 5, 0.2)
 	steps(1)

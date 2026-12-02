@@ -1,7 +1,7 @@
 {
-	"passed": 24,
+	"passed": 25,
 	"failed": 0,
-	"known_failures": 8,
+	"known_failures": 7,
 	"tests": [
 		{"id": "source/read-write", "status": "pass"},
 		{"id": "effect/runs-and-cleans-up", "status": "pass"},
@@ -25,7 +25,7 @@
 		{"id": "bug/dev-mode-default", "status": "pass"},
 		{"id": "bug/spring-overdamped", "status": "pass"},
 		{"id": "spring/passes-the-target-downwards", "status": "pass"},
-		{"id": "bug/spring-sleeps-while-moving-down", "status": "known_failure", "note": "upstream bug: only positive velocities keep a spring awake"},
+		{"id": "bug/spring-sleeps-while-moving-down", "status": "pass"},
 		{"id": "bug/effect-after-destroy", "status": "known_failure", "note": "upstream bug: a destroyed deferred node still runs"},
 		{"id": "bug/effect-destroyed-by-an-earlier-effect", "status": "known_failure", "note": "upstream bug: it still runs in the same update"},
 		{"id": "effect/nested-updates", "status": "pass"},

@@ -130,7 +130,7 @@ local function step_spring<T>(state: SpringState, delta_time: number)
 		state.position[i] = next_position
 		state.velocity[i] = next_velocity
 
-		if next_velocity > SLEEP_VELOCITY then
+		if math.abs(next_velocity) > SLEEP_VELOCITY then
 			low_velocity = false
 		end
 	end
