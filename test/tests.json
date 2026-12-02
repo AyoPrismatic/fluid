@@ -1,7 +1,7 @@
 {
-	"passed": 22,
+	"passed": 23,
 	"failed": 0,
-	"known_failures": 10,
+	"known_failures": 9,
 	"tests": [
 		{"id": "source/read-write", "status": "pass"},
 		{"id": "effect/runs-and-cleans-up", "status": "pass"},
@@ -22,7 +22,7 @@
 		{"id": "spring/critical-damped", "status": "pass"},
 		{"id": "spring/types", "status": "pass"},
 		{"id": "bug/root-returns-all-values", "status": "pass"},
-		{"id": "bug/dev-mode-default", "status": "known_failure", "note": "upstream bug: inverted, the slow mode is on in live games and off in Studio"},
+		{"id": "bug/dev-mode-default", "status": "pass"},
 		{"id": "bug/spring-overdamped", "status": "known_failure", "note": "upstream bug: speed and damping are swapped"},
 		{"id": "spring/passes-the-target-downwards", "status": "pass"},
 		{"id": "bug/spring-sleeps-while-moving-down", "status": "known_failure", "note": "upstream bug: only positive velocities keep a spring awake"},

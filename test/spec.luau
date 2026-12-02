@@ -364,7 +364,7 @@ test("bug/root-returns-all-values", function()
 	deepEq({ a, b == nil, c }, { 1, true, 3 })
 end)
 
-known("bug/dev-mode-default", "upstream bug: inverted, the slow mode is on in live games and off in Studio", function()
+test("bug/dev-mode-default", function()
 	local old = H.env.studio
 	H.env.studio = false
 	local _, live = load(nil)

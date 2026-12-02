@@ -1,6 +1,6 @@
 if _G.__DEV__ == nil then
 	-- thanks type state
-	_G.__DEV__ = (game and not game:GetService("RunService"):IsStudio()) :: any
+	_G.__DEV__ = (game and game:GetService("RunService"):IsStudio()) :: any
 end
 
 local action = require("@self/instances/action")
