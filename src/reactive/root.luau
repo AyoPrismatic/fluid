@@ -18,10 +18,10 @@ local function root<T...>(fn: (destroy: types.Cleanup) -> T...): (types.Cleanup,
 		graph.destroy(node)
 	end
 
-	local results = {}
+	local results: any = { n = 0 }
 
 	local result = graph.run_as(node, function(destroy)
-		results = { fn(destroy) }
+		results = table.pack(fn(destroy))
 		return nil
 	end, destroy)
 
@@ -31,8 +31,8 @@ local function root<T...>(fn: (destroy: types.Cleanup) -> T...): (types.Cleanup,
 	end
 	graph.clear_group()
 
-	-- luau type issue w generic type packs
-	return destroy, unpack(results) :: any
+	-- a cast around unpack() would cut it to one value
+	return destroy, table.unpack(results, 1, results.n)
 end
 
 return root

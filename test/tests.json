@@ -1,7 +1,7 @@
 {
-	"passed": 21,
+	"passed": 22,
 	"failed": 0,
-	"known_failures": 11,
+	"known_failures": 10,
 	"tests": [
 		{"id": "source/read-write", "status": "pass"},
 		{"id": "effect/runs-and-cleans-up", "status": "pass"},
@@ -21,7 +21,7 @@
 		{"id": "spring/under-damped", "status": "pass"},
 		{"id": "spring/critical-damped", "status": "pass"},
 		{"id": "spring/types", "status": "pass"},
-		{"id": "bug/root-returns-all-values", "status": "known_failure", "note": "upstream bug: a type cast cuts the results to one"},
+		{"id": "bug/root-returns-all-values", "status": "pass"},
 		{"id": "bug/dev-mode-default", "status": "known_failure", "note": "upstream bug: inverted, the slow mode is on in live games and off in Studio"},
 		{"id": "bug/spring-overdamped", "status": "known_failure", "note": "upstream bug: speed and damping are swapped"},
 		{"id": "spring/passes-the-target-downwards", "status": "pass"},

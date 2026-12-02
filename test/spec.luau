@@ -357,7 +357,7 @@ end))
 
 -- Bugs ------------------------------------------------------------------------------------------
 
-known("bug/root-returns-all-values", "upstream bug: a type cast cuts the results to one", function()
+test("bug/root-returns-all-values", function()
 	local _, a, b, c = root(function()
 		return 1, nil, 3
 	end)
