@@ -200,7 +200,8 @@ local function flush_cleanups<T>(node: Node<T>)
 end
 
 local function remove_dependencies<T>(node: Node<T>)
-	if not node.effect then
+	-- untrack() takes the effect away while it runs
+	if not node.depending_on then
 		return
 	end
 
@@ -211,6 +212,10 @@ local function remove_dependencies<T>(node: Node<T>)
 end
 
 local function destroy<T>(node: Node<T>)
+	if node.depending_on then
+		node.state = "dead" :: any
+	end
+
 	flush_cleanups(node)
 	remove_dependencies(node)
 
@@ -283,6 +288,14 @@ local function update_node<T>(node: ReactiveNode<T>): result.Identity<T, string>
 	node.state = coroutine.running()
 	local previous_result = node.cached_value
 	local call = run_as(node, node.effect, previous_result)
+
+	if node.state == "dead" then -- it destroyed itself
+		flush_cleanups(node)
+		destroy_owned(node)
+		remove_dependencies(node)
+		return result.ok(previous_result)
+	end
+
 	-- we mark it as clean and bump the evaluation value since we don't
 	-- want to re-run the node even if it errored
 	node.state = "clean"
@@ -356,6 +369,9 @@ local function invalidate_loop<T>(node: SourceNode<T> | ReactiveNode<T>)
 	end
 
 	for _, value in node.dependents do
+		if value.state == "dead" then
+			continue
+		end
 		invalidate_loop(value)
 		if value.evaluation == "eager" or value.evaluation == "async" then
 			value.state = "dirty"

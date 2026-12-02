@@ -418,7 +418,7 @@ test("bug/spring-sleeps-while-moving-down", scoped(function()
 	eq(value() ~= 10 and value() < 10, true, tostring(value()))
 end))
 
-known("bug/effect-after-destroy", "upstream bug: a destroyed deferred node still runs", function()
+test("bug/effect-after-destroy", function()
 	local s, runs = source(1), 0
 	local destroy = root(function()
 		fluid.deferred(function()
@@ -432,7 +432,7 @@ known("bug/effect-after-destroy", "upstream bug: a destroyed deferred node still
 	eq(runs, 1)
 end)
 
-known("bug/effect-destroyed-by-an-earlier-effect", "upstream bug: it still runs in the same update", function()
+test("bug/effect-destroyed-by-an-earlier-effect", function()
 	local s, inner, runs = source(1), nil, 0
 	local destroy = root(function()
 		fluid.effect(function()
