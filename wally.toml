@@ -12,6 +12,7 @@ exclude = [
 	"docs",
 	"node_modules",
 	"tests",
+	"test",
 	".gitattributes",
 	".gitignore",
 	".styluaignore",
