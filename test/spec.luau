@@ -510,7 +510,7 @@ test("bug/destroyed-animations-stop", function()
 	eq(value(), now)
 end)
 
-known("bug/lerp-without-time", "upstream bug: 0 / 0 when the first step takes no time", scoped(function()
+test("bug/lerp-without-time", scoped(function()
 	local goal = source(0)
 	local value = fluid.lerp(goal, 0)
 	goal(5)

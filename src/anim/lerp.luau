@@ -76,7 +76,8 @@ function lerp.step(delta_time: number)
 		data.time_passed += delta_time
 		local kind = typeof(output.cached_value)
 		local fn = lerp_functions[kind]
-		local t = math.clamp(data.time_passed / read(data.takes), 0, 1)
+		local takes = read(data.takes)
+		local t = if takes <= 0 then 1 else math.clamp(data.time_passed / takes, 0, 1)
 
 		if t == 1 then
 			active_animations[output] = nil
