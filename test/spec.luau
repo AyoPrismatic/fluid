@@ -374,7 +374,7 @@ test("bug/dev-mode-default", function()
 	deepEq({ live.__DEV__ or false, studio.__DEV__ or false }, { false, true })
 end)
 
-known("bug/spring-overdamped", "upstream bug: speed and damping are swapped", scoped(function()
+test("bug/spring-overdamped", scoped(function()
 	-- x'' = -speed^2 (x - 1) - 2 damping speed x', small steps as the reference
 	local speed, damping = 4, 2
 	local goal = source(0)

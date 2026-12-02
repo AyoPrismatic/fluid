@@ -1,7 +1,7 @@
 {
-	"passed": 23,
+	"passed": 24,
 	"failed": 0,
-	"known_failures": 9,
+	"known_failures": 8,
 	"tests": [
 		{"id": "source/read-write", "status": "pass"},
 		{"id": "effect/runs-and-cleans-up", "status": "pass"},
@@ -23,7 +23,7 @@
 		{"id": "spring/types", "status": "pass"},
 		{"id": "bug/root-returns-all-values", "status": "pass"},
 		{"id": "bug/dev-mode-default", "status": "pass"},
-		{"id": "bug/spring-overdamped", "status": "known_failure", "note": "upstream bug: speed and damping are swapped"},
+		{"id": "bug/spring-overdamped", "status": "pass"},
 		{"id": "spring/passes-the-target-downwards", "status": "pass"},
 		{"id": "bug/spring-sleeps-while-moving-down", "status": "known_failure", "note": "upstream bug: only positive velocities keep a spring awake"},
 		{"id": "bug/effect-after-destroy", "status": "known_failure", "note": "upstream bug: a destroyed deferred node still runs"},

@@ -40,8 +40,8 @@ local function over_dampened(
 	local exp2 = math.exp(t * z2)
 
 	return (exp2 * z1 - exp1 * z2) * neg_half_over_alpha_speed,
-		(exp1 - exp2) * neg_half_over_alpha_speed / speed,
-		(exp2 - exp1) * neg_half_over_alpha_speed * speed,
+		(exp1 - exp2) * neg_half_over_alpha_speed,
+		(exp2 - exp1) * neg_half_over_alpha_speed * speed ^ 2,
 		(exp1 * z1 - exp2 * z2) * neg_half_over_alpha_speed
 end
 
@@ -55,7 +55,7 @@ local function coefficients(
 	end
 
 	if damping > 1 then
-		return over_dampened(t, speed, damping)
+		return over_dampened(t, damping, speed)
 	elseif damping == 1 then
 		return critically_dampened(t, speed)
 	else
