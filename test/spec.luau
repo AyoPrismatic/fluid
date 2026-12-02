@@ -497,7 +497,7 @@ test("bug/for-keys-false", scoped(function()
 	eq(made, 2)
 end))
 
-known("bug/destroyed-animations-stop", "upstream bug: springs and lerps of a destroyed scope stay active", function()
+test("bug/destroyed-animations-stop", function()
 	local goal, updates = source(0), 0
 	local destroy, value = root(function()
 		return fluid.spring(goal, 1, 1), fluid.lerp(goal, 10)

@@ -57,7 +57,12 @@ function lerp.create<T>(goal: types.UsedAs<T>, takes: types.UsedAs<number>)
 		return nil
 	end
 
-	graph.create_reactive_node(graph.assert_stable_parent(), effect, "deferred")
+	local parent = graph.assert_stable_parent()
+	graph.push_cleanup(parent, function()
+		active_animations[output] = nil
+	end)
+
+	graph.create_reactive_node(parent, effect, "deferred")
 	graph.clear_group()
 
 	return function()

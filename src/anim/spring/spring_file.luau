@@ -191,9 +191,14 @@ function spring_file.create<T>(
 		return nil
 	end
 
+	local parent = graph.assert_stable_parent()
+	graph.push_cleanup(parent, function()
+		active_springs[spring_state] = nil
+	end)
+
 	-- set up the dependency
 	local input_node = graph.create_reactive_node(
-		graph.assert_stable_parent(),
+		parent,
 		on_update,
 		"deferred",
 		read(input)
