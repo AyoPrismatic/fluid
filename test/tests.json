@@ -1,7 +1,7 @@
 {
-	"passed": 31,
+	"passed": 32,
 	"failed": 0,
-	"known_failures": 1,
+	"known_failures": 0,
 	"tests": [
 		{"id": "source/read-write", "status": "pass"},
 		{"id": "effect/runs-and-cleans-up", "status": "pass"},
@@ -33,7 +33,7 @@
 		{"id": "bug/for-keys-false", "status": "pass"},
 		{"id": "bug/destroyed-animations-stop", "status": "pass"},
 		{"id": "bug/lerp-without-time", "status": "pass"},
-		{"id": "bug/children-return-nothing", "status": "known_failure", "note": "upstream bug: a child function that returns nil and then children again loses track of them"},
+		{"id": "bug/children-return-nothing", "status": "pass"},
 		{"id": "deferred/error-keeps-the-others", "status": "pass"}
 	]
 }

@@ -91,6 +91,7 @@ local function reactive_child_effect(
 		for old_inst in current_child_set do
 			old_inst.Parent = nil
 		end
+		table.clear(current_child_set)
 
 		return sets
 	end

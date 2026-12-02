@@ -519,7 +519,7 @@ test("bug/lerp-without-time", scoped(function()
 	eq(value(), 5)
 end))
 
-known("bug/children-return-nothing", "upstream bug: a child function that returns nil and then children again loses track of them", scoped(function()
+test("bug/children-return-nothing", scoped(function()
 	local on = source(true)
 	local child = create("Frame")({ Name = "child" })
 	local frame = create("Frame")({
