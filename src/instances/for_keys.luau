@@ -5,8 +5,13 @@ local types = require("../reactive/types")
 
 local function indexes<K, VI, VO>(
 	input: types.UsedAs<{ read [K]: VI }>,
-	transform: (() -> VI, K, active: types.Readable<boolean>) -> (VO, number?)
+	transform: (
+		() -> VI,
+		K,
+		active: types.Readable<boolean>
+	) -> (VO, number?)
 ): () -> { VO }
+	graph.set_group(graph.new_group("for_keys"))
 	local parent = graph.assert_stable_parent()
 	local child_parent = graph.create_stable_node(parent)
 
@@ -19,7 +24,7 @@ local function indexes<K, VI, VO>(
 	local output_delays: { [K]: number? } = {}
 	local output_active: { [K]: graph.SourceNode<boolean> } = {}
 	local destruction_threads: { [K]: thread } = {}
-	local reactive_node = graph.create_reactive_node<<VO>>(child_parent, false, "lazy", {})
+	local reactive_node = graph.create_reactive_node(child_parent, false, "lazy", {})
 	-- due to how the hybrid push pull graph works, we can't invalidate the reactive
 	-- node. doing so will cause the graph to look at it's dependencies and
 	-- make the correct assumption that the reactive node hasn't updated.
@@ -38,7 +43,7 @@ local function indexes<K, VI, VO>(
 
 	local function destroy_delayed(key: K)
 		destroy(key)
-		graph.update_node(useless_dependency, useless_dependency.cached_value + 1)
+		graph.update_source_node(useless_dependency, useless_dependency.cached_value + 1)
 	end
 
 	local function update(): { VO }
@@ -52,7 +57,7 @@ local function indexes<K, VI, VO>(
 			end
 			local node = output_active[key]
 			local delay_by = output_delays[key]
-			graph.update_node(node, false)
+			graph.update_source_node(node, false)
 
 			if delay_by then
 				destruction_threads[key] = scheduler.delay(delay_by, destroy_delayed, key)
@@ -68,13 +73,13 @@ local function indexes<K, VI, VO>(
 			if destruction_threads[key] then
 				scheduler.cancel(destruction_threads[key])
 				destruction_threads[key] = nil
-				graph.update_node(output_active[key], true)
+				graph.update_source_node(output_active[key], true)
 			end
 
 			if source_node then -- changed
-				graph.update_node(source_node, value)
+				graph.update_source_node(source_node, value)
 			else -- new
-				local value_node = graph.create_source_node<<VI>>(value)
+				local value_node = graph.create_source_node(value)
 				local output_node = graph.create_stable_node(child_parent)
 				local active_node = graph.create_source_node(true)
 
@@ -113,9 +118,11 @@ local function indexes<K, VI, VO>(
 	end
 
 	reactive_node.effect = update
+	graph.clear_group()
 
 	return function()
-		return graph.evaluate_node(reactive_node)
+		local result = graph.evaluate_node(reactive_node)
+		return if result.success then result.value else error(result.err)
 	end
 end
 

@@ -21,24 +21,29 @@ local lerp_functions: { [string]: (a: any, b: any, t: number) -> any } = {
 		local initial_vector = oklab.from_srgb(vector.create(a.R, a.G, a.B))
 		local goal_vector = oklab.from_srgb(vector.create(b.R, b.G, b.B))
 		local interpolated_vector = vector_lerp(initial_vector, goal_vector, t)
-		local result_vector = vector.clamp(oklab.to_srgb(interpolated_vector), vector.zero, vector.one)
+		local result_vector =
+			vector.clamp(oklab.to_srgb(interpolated_vector), vector.zero, vector.one)
 
 		return Color3.new(result_vector.x, result_vector.y, result_vector.z)
 	end,
-	-- CFrame = CFrame.identity.Lerp,
+	CFrame = CFrame.identity.Lerp,
 	Rect = function(a: Rect, b: Rect, t: number)
-		return Rect.new(general_lerp(a.Min, b.Min, t), general_lerp(a.Max, b.Max, t))
+		return Rect.new(
+			general_lerp(a.Min, b.Min, t) :: Vector2,
+			general_lerp(a.Max, b.Max, t) :: Vector2
+		)
 	end,
 	UDim = function(a: UDim, b: UDim, t: number)
 		return UDim.new(math.lerp(a.Scale, b.Scale, t), math.lerp(a.Offset, b.Offset, t))
 	end,
-	-- UDim2 = UDim2.new().Lerp,
+	UDim2 = UDim2.new().Lerp,
 }
 
 local lerp = {}
 
 function lerp.create<T>(goal: types.UsedAs<T>, takes: types.UsedAs<number>)
-	local output: graph.SourceNode<T> = graph.create_source_node(read(goal))
+	graph.set_group(graph.new_group("lerp"))
+	local output = graph.create_source_node(read(goal))
 
 	local function effect()
 		active_animations[output] = {
@@ -53,6 +58,7 @@ function lerp.create<T>(goal: types.UsedAs<T>, takes: types.UsedAs<number>)
 	end
 
 	graph.create_reactive_node(graph.assert_stable_parent(), effect, "deferred")
+	graph.clear_group()
 
 	return function()
 		graph.push_dependency(output)
@@ -72,7 +78,7 @@ function lerp.step(delta_time: number)
 		end
 
 		local interpolated = fn(data.start, data.goal, t)
-		graph.update_node(output, interpolated)
+		graph.update_source_node(output, interpolated)
 	end
 end
 

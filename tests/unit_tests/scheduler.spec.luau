@@ -1,7 +1,7 @@
 local TEST, CASE, CHECK = require("@vendor/testkit").test()
 local fluid = require("@src/")
 local hooks = require("@tests/hooks")
-local task = require("@lute/task")
+local task = require("@lune/task")
 
 local scheduler = fluid.__SCHEDULER_INTERFACE
 local step_scheduler = hooks.scheduler.step
@@ -67,7 +67,7 @@ TEST(
 	end)
 )
 
-TEST("scheduler.delay()", function()
+TEST("schedular.delay()", function()
 	do
 		CASE("works")
 
@@ -85,7 +85,7 @@ TEST("scheduler.delay()", function()
 	end
 
 	do
-		CASE("scheduler.delay() is always resumped next step")
+		CASE("schedular.delay() is always resumped next step")
 
 		local triggered = false
 		scheduler.delay(0, function()
@@ -98,7 +98,7 @@ TEST("scheduler.delay()", function()
 	end
 
 	do
-		CASE("scheduler.delay() is cancelable")
+		CASE("schedular.delay() is cancelable")
 
 		local triggered = false
 		local thread = scheduler.delay(0, function()
@@ -117,7 +117,7 @@ TEST("scheduler.delay()", function()
 	end
 end)
 
-TEST("scheduler.wait()", function()
+TEST("schedular.wait()", function()
 	do
 		CASE("works")
 
@@ -143,7 +143,7 @@ TEST("scheduler.wait()", function()
 	end
 
 	do
-		CASE("scheduler.wait() is cancelable")
+		CASE("schedular.wait() is cancelable")
 
 		local triggered = false
 		local thread = task.spawn(function()

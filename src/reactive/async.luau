@@ -1,7 +1,6 @@
 local graph = require("./graph")
 local logging = require("../logging")
-local scheduler = require("../scheduler")
-local task = task or require("@lute/task")
+local task = task or require("@lune/task")
 
 type State = "busy" | "ok"
 
@@ -16,39 +15,53 @@ that async yields every single time.
 ]]
 
 local function async<T>(callback: (set: (T) -> ()) -> T): (() -> T, () -> State)
+	graph.set_group(graph.new_group("async"))
 	local reactive_node: graph.ReactiveNode<any>
-	local value: graph.SourceNode<T> = graph.create_source_node(nil)
-	local state: graph.SourceNode<State> = graph.create_source_node("busy") :: any
+	local value: graph.ReactiveNode<T> = graph.create_reactive_node(
+		graph.assert_stable_parent(),
+		function()
+			graph.defer_node(reactive_node :: any)
+		end :: any,
+		"async"
+	)
+	local state: graph.SourceNode<State> = graph.create_source_node("ok") :: any
 
 	local function set(new: T)
-		graph.update_node(value :: any, new)
+		graph.update_source_node(value :: any, new)
 	end
 
 	local function update()
 		assert(reactive_node, "reactive node does not exist")
-		graph.update_node(state, "busy")
+		graph.update_source_node(state, "busy")
 
 		-- manually set the node to be busy
 		local thread = task.spawn(function()
-			local ok, call = graph.run_as(reactive_node, callback, set)
+			graph.flush_cleanups(value)
+			graph.destroy_owned(value)
 
-			if ok then
-				set(call)
+			value.state = coroutine.running()
+			local call = graph.run_as(value, callback, set)
+
+			if call.success then
+				set(call.value)
 			else
-				logging.warn(call.trace)
+				logging.warn(`async effect error: {call.err} {call.trace}`)
 			end
 
-			graph.update_node(state, "ok")
+			graph.update_source_node(state, "ok")
+			value.state = "clean"
 		end)
 
 		graph.push_cleanup(reactive_node, function()
-			scheduler.cancel(thread)
+			task.cancel(thread)
 		end)
 	end
 
-	reactive_node = graph.create_reactive_node(graph.assert_stable_parent(), update :: any, "async")
+	reactive_node =
+		graph.create_reactive_node(graph.assert_stable_parent(), update :: any, "deferred")
 
 	graph.evaluate_node(reactive_node)
+	graph.clear_group()
 
 	return function()
 		graph.evaluate_node(reactive_node)

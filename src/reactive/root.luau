@@ -4,6 +4,7 @@ local types = require("./types")
 local refs: { [graph.Node<any>]: true? } = {}
 
 local function root<T...>(fn: (destroy: types.Cleanup) -> T...): (types.Cleanup, T...)
+	graph.set_group(graph.new_group("root"))
 	local node = graph.create_stable_node(graph.get_scope())
 
 	-- prevent gc of root node
@@ -19,15 +20,16 @@ local function root<T...>(fn: (destroy: types.Cleanup) -> T...): (types.Cleanup,
 
 	local results = {}
 
-	local success, result = graph.run_as(node, function(destroy)
+	local result = graph.run_as(node, function(destroy)
 		results = { fn(destroy) }
 		return nil
 	end, destroy)
 
-	if not success then
+	if not result.success then
 		destroy()
-		error(result.trace)
+		error(result)
 	end
+	graph.clear_group()
 
 	-- luau type issue w generic type packs
 	return destroy, unpack(results) :: any

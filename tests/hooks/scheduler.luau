@@ -4,7 +4,7 @@
 ]]
 local fluid = require("@src")
 local logging = require("@src/logging")
-local task = require("@lute/task")
+local task = require("@lune/task")
 
 local scheduler_interface = fluid.__SCHEDULER_INTERFACE
 local step_fluid = fluid.provide_scheduler()
@@ -12,11 +12,15 @@ local step_fluid = fluid.provide_scheduler()
 local step_tick = 0
 
 local waiting_threads: { [thread]: WaitingThread } = {}
-type WaitingThread = ({ resume: number, start: number } | { resume: number }) & { [any]: any } & { any }
+type WaitingThread =
+	({ resume: number, start: number } | { resume: number })
+	& { [any]: any }
+	& { any }
 
 -- scheduler.wait and scheduler.delay is overwritten to allow timeskip
 function scheduler_interface.wait(time: number?): number
-	waiting_threads[coroutine.running()] = { resume = step_tick + (time or 0), start = step_tick } :: WaitingThread
+	waiting_threads[coroutine.running()] =
+		{ resume = step_tick + (time or 0), start = step_tick } :: WaitingThread
 	return coroutine.yield()
 end
 
@@ -24,9 +28,9 @@ function scheduler_interface.delay<T...>(n: number, fn: (T...) -> (), ...: T...)
 	local thread = coroutine.create(fn)
 	local data: { [any]: any } = table.pack(...)
 	data.resume = step_tick + n
-	data.trace = debug.traceback()
+	data.trace = debug.traceback(nil, 2)
 
-	waiting_threads[thread] = data
+	waiting_threads[thread] = data :: WaitingThread
 
 	return thread
 end
@@ -47,7 +51,7 @@ local function step_threads(delta_time: number)
 			end
 
 			if not ok then
-				print(`error exploded to top level: {err.trace}`)
+				logging.warn(`[fluid]: {err} origin: {data.trace}`)
 			end
 		else
 			waiting_threads[thread] = data

@@ -1,7 +1,7 @@
-local process = require("@lute/process")
+local process = require("@lune/process")
 
 -- stylua: ignore
-process.run(
+process.exec(
 	"rojo",
 	{ "build", "--output", "fluid.rbxm" },
 	{ stdio = "forward" }

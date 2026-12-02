@@ -40,12 +40,10 @@ type Instances = {
 	Highlight: Highlight,
 	Handles: Handles,
 	ImageHandLeAdornment: ImageHandleAdornment,
-	InputActionLabel: InputActionLabel,
 	ImageButton: ImageButton,
 	ImageLabel: ImageLabel,
 	LineHandleAdornment: LineHandleAdornment,
 	ProximityPrompt: ProximityPrompt,
-	Path3D: Path3D,
 	Path2D: Path2D,
 	Part: Part,
 	SphereHandLeAdornment: SphereHandleAdornment,
@@ -80,7 +78,6 @@ type Instances = {
 	UICorner: UICorner,
 	UIShadow: UIShadow,
 	UIScale: UIScale,
-	ViewportCamera: ViewportCamera,
 	ViewportFrame: ViewportFrame,
 	VideoDisplay: VideoDisplay,
 	VideoFrame: VideoFrame,
@@ -170,20 +167,23 @@ export type function PropertiesFor(class_name: type): type
 				continue
 			end
 
-			local value_read = value.read
+			local value_read = value.read :: type
 			local callback = is_signal(value_read)
 
 			if callback then
-				properties:setproperty(property, types.optional(callback))
+				properties:setproperty(property :: any, types.optional(callback))
 			elseif value_read.tag == "function" or value_read.tag == "intersection" then
 				continue
 			elseif value.write then
 				head_table[1] = value_read
 
 				properties:setproperty(
-					property,
+					property :: any,
 					types.optional(
-						types.unionof(types.newfunction(empty_table :: any, args_table :: any), value.write)
+						types.unionof(
+							types.newfunction(empty_table :: any, args_table :: any),
+							value.write :: any
+						)
 					)
 				)
 			end
@@ -201,11 +201,11 @@ export type function PropertiesFor(class_name: type): type
 	-- Happens even with a union between `Instance` and `any`, but disappears when it's just `Instance`
 	local nested_table_or_function_or_child = types.newtable()
 	local nested_child_union = types.unionof(child_only_union, nested_table_or_function_or_child)
-	nested_table_or_function_or_child:setindexer(types.number, nested_child_union)
+	nested_table_or_function_or_child:setreadindexer(types.number, nested_child_union)
 	function_returns_child:setreturns({ nested_child_union })
 
 	local full_union = types.unionof(child_only_union, Action, properties)
-	properties:setindexer(types.number, types.optional(full_union))
+	properties:setreadindexer(types.number, types.optional(full_union))
 
 	return properties
 end
@@ -219,7 +219,9 @@ end
 
 local function create<ClassName>(
 	class_name: ClassName | keyof<Instances> | ""
-): (props: PropertiesFor<ClassName>) -> GetInstance<ClassName, Instances>
+): (
+	props: PropertiesFor<ClassName>
+) -> GetInstance<ClassName, Instances>
 	return function(properties)
 		return bind(try_create_instance(class_name), properties) :: any
 	end

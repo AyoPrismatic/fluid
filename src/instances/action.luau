@@ -1,25 +1,23 @@
 local action_metatable_symbol = table.freeze({})
 
-export type Identity = {
+export type Identity = setmetatable<{
 	callback: (inst: Instance) -> (),
-
-	__ACTION_SYMBOL: {},
-}
+	priority: number,
+}, typeof(action_metatable_symbol)>
 
 local action = {
-	symbol = action_metatable_symbol,
+	metatable = action_metatable_symbol,
 }
 
-function action.is_action(action): boolean
-	return type(action) == "table" and action.__ACTION_SYMBOL ~= nil
+function action.is_action(action: unknown): boolean
+	return type(action) == "table" and (getmetatable(action :: any) == action_metatable_symbol)
 end
 
-function action.create(callback: (inst: Instance) -> ()): Identity
-	return {
+function action.create(callback: (inst: Instance) -> (), priority: number?): Identity
+	return setmetatable({
 		callback = callback,
-
-		__ACTION_SYMBOL = action_metatable_symbol,
-	}
+		priority = priority or 1,
+	}, action_metatable_symbol)
 end
 
 return action

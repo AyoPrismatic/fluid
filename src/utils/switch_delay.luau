@@ -1,5 +1,6 @@
 local derive = require("../reactive/derive")
 local graph = require("../reactive/graph")
+local result = require("../result")
 local scheduler = require("../scheduler")
 local types = require("../reactive/types")
 
@@ -15,7 +16,10 @@ type SwitchGraph<Result> = {
 }
 
 local function switch<Key, Result>(condition: () -> Key)
-	return function(options: { [Key]: (types.Readable<boolean>) -> (Result, number?) }): () -> { Result }
+	return function(
+		options: { [Key]: (types.Readable<boolean>) -> (Result, number?) }
+	): () -> { Result }
+		graph.set_group(graph.new_group("switch_delay"))
 		local parent_node = graph.assert_stable_parent()
 		-- allows us to force an update on the reactive node
 		local update_counter = graph.create_source_node(0)
@@ -36,7 +40,7 @@ local function switch<Key, Result>(condition: () -> Key)
 
 		local function destroy_delayed(p: SwitchGraph<Result>, c: Condition<Result>)
 			destroy(p, c)
-			graph.update_node(update_counter, update_counter.cached_value + 1)
+			graph.update_source_node(update_counter, update_counter.cached_value + 1)
 		end
 
 		local function update(p: SwitchGraph<Result>)
@@ -53,13 +57,18 @@ local function switch<Key, Result>(condition: () -> Key)
 			end
 
 			-- previous effect isn't the same as active effect, so destroy previous effect
-			if previous_effect and not p.threads[previous_effect] and p.scopes[previous_effect] then
+			if
+				previous_effect
+				and not p.threads[previous_effect]
+				and p.scopes[previous_effect]
+			then
 				local delay_by = p.delay_by[previous_effect]
 
-				graph.update_node(p.active_nodes[previous_effect], false)
+				graph.update_source_node(p.active_nodes[previous_effect], false)
 
 				if delay_by then
-					p.threads[previous_effect] = scheduler.delay(delay_by, destroy_delayed, p, previous_effect)
+					p.threads[previous_effect] =
+						scheduler.delay(delay_by, destroy_delayed, p, previous_effect)
 				else
 					destroy(p, previous_effect)
 				end
@@ -77,7 +86,7 @@ local function switch<Key, Result>(condition: () -> Key)
 			if thread then
 				scheduler.cancel(thread)
 				p.threads[active_effect] = nil
-				graph.update_node(p.active_nodes[active_effect], true)
+				graph.update_source_node(p.active_nodes[active_effect], true)
 				return p
 			end
 
@@ -107,14 +116,20 @@ local function switch<Key, Result>(condition: () -> Key)
 			result_values = {},
 		})
 
+		graph.clear_group()
 		return function()
-			local result: SwitchGraph<Result> = graph.evaluate_node(reactive)
+			local result: result.Identity<SwitchGraph<Result>, unknown> =
+				graph.evaluate_node(reactive)
 
-			local values = {}
-			for _, value in result.result_values do
-				table.insert(values, value)
+			if result.success then
+				local values = {}
+				for _, value in result.value.result_values do
+					table.insert(values, value)
+				end
+				return values
+			else
+				error(result, 0)
 			end
-			return values
 		end
 	end
 end

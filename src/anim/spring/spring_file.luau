@@ -1,3 +1,6 @@
+--[[
+	Temporarily named this until luau language server fixes issue
+]]
 local coefficients = require("./coefficients")
 local graph = require("../../reactive/graph")
 local oklab = require("../../utils/oklab")
@@ -41,11 +44,12 @@ local function pack_type(value: AnimatableDataType): (AnimatableDataTypeEnum, { 
 		-- oklab conversion
 		local intermediate_vector = oklab.from_srgb(vector.create(value.R, value.G, value.B))
 
-		return "color", {
-			intermediate_vector.x,
-			intermediate_vector.y,
-			intermediate_vector.z,
-		}
+		return "color",
+			{
+				intermediate_vector.x,
+				intermediate_vector.y,
+				intermediate_vector.z,
+			}
 	elseif typeof(value) == "UDim2" then
 		return "udim2", { value.X.Scale, value.X.Offset, value.Y.Scale, value.Y.Offset }
 	elseif typeof(value) == "UDim" then
@@ -59,11 +63,17 @@ local function pack_type(value: AnimatableDataType): (AnimatableDataTypeEnum, { 
 	error(`tried tweening {typeof(value)}`)
 end
 
-local function unpack_type(type_string: AnimatableDataTypeEnum, array: { number }): AnimatableDataType
+local function unpack_type(
+	type_string: AnimatableDataTypeEnum,
+	array: { number }
+): AnimatableDataType
 	if type_string == "color" then
 		-- oklab conversion
-		local intermediate_vector =
-			vector.clamp(oklab.to_srgb(vector.create(array[1], array[2], array[3])), vector.zero, vector.one)
+		local intermediate_vector = vector.clamp(
+			oklab.to_srgb(vector.create(array[1], array[2], array[3])),
+			vector.zero,
+			vector.one
+		)
 
 		return Color3.new(intermediate_vector.x, intermediate_vector.y, intermediate_vector.z)
 	elseif type_string == "vector" then
@@ -111,6 +121,7 @@ local function step_spring<T>(state: SpringState, delta_time: number)
 		local next_velocity = (start_delta * vel_pos) + (start_vel * vel_vel)
 
 		if next_delta ~= next_delta or next_velocity ~= next_velocity then
+			warn("nan")
 			next_delta, next_velocity = 0, 0
 		end
 
@@ -143,11 +154,14 @@ function spring_file.create<T>(
 	damping: number
 ): (() -> read.CastIntoValue<T>, (SpringControls<T>) -> ())
 	-- initialize spring state early so we can reference it in the effect for the output node
-	local output = graph.create_source_node<<T>>(read(input))
+	graph.set_group(graph.new_group("spring"))
+
+	local output = graph.create_source_node(read(input))
 
 	local call = graph.evaluate_node(output)
+	assert(call.success)
 
-	local starting_value_string, starting_value = pack_type(call)
+	local starting_value_string, starting_value = pack_type(call.value :: any)
 
 	local spring_state: SpringState = {
 		position = starting_value,
@@ -160,7 +174,7 @@ function spring_file.create<T>(
 		speed = speed,
 		damping = damping,
 
-		unpacked_value = call,
+		unpacked_value = call.value :: any,
 	}
 
 	local function on_update()
@@ -171,15 +185,22 @@ function spring_file.create<T>(
 
 		spring_state.target = array
 
-		active_springs[spring_state] = output
+		-- need luau feature: bounded generics
+		active_springs[spring_state] = output :: any
 
 		return nil
 	end
 
 	-- set up the dependency
-	local input_node = graph.create_reactive_node(graph.assert_stable_parent(), on_update, "deferred", read(input))
+	local input_node = graph.create_reactive_node(
+		graph.assert_stable_parent(),
+		on_update,
+		"deferred",
+		read(input)
+	)
 
 	graph.evaluate_node(input_node)
+	graph.clear_group()
 
 	return function()
 		graph.push_dependency(output)
@@ -212,7 +233,7 @@ end
 function spring_file.step(delta_time: number)
 	for spring_state, node in active_springs do
 		step_spring(spring_state, delta_time)
-		graph.update_node(node, spring_state.unpacked_value)
+		graph.update_source_node(node, spring_state.unpacked_value)
 	end
 end
 

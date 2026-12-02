@@ -1,81 +1,25 @@
-local exception = require("./exception")
 local graph = require("../reactive/graph")
 local logging = require("../logging")
-local reactive_fn_calls = require("./reactive_fn_calls")
+local no_yield = require("./no_yield")
 local scheduler = require("../scheduler")
 
-local function interval_err_handler(err: unknown): exception.Identity
-	if exception.is(err) then
-		local new_err: exception.Identity = err :: any
-
-		logging.warn(new_err.trace)
-
-		return new_err
-	elseif type(err) == "string" then
-		local formatted_trace = debug.traceback(logging.errors.interval_user_errored(err), 3)
-
-		logging.warn(formatted_trace)
-
-		return exception.new({
-			kind = "invoked",
-			err = err,
-			trace = formatted_trace,
-		})
-	else
-		local formatted_trace = debug.traceback(logging.errors.unknown(err))
-
-		logging.warn(formatted_trace)
-
-		return exception.new({
-			kind = "uncaught",
-			err = tostring(err),
-			trace = formatted_trace,
-		})
-	end
-end
-
-local function silent_interval_err_handler(err: unknown): exception.Identity
-	if exception.is(err) then
-		local new_err: exception.Identity = err :: any
-		return new_err
-	elseif type(err) == "string" then
-		return exception.new({
-			kind = "invoked",
-			err = err,
-			trace = debug.traceback(logging.errors.interval_user_errored(err), 3),
-		})
-	else
-		return exception.new({
-			kind = "uncaught",
-			err = tostring(err),
-			trace = debug.traceback(logging.errors.unknown(err)),
-		})
-	end
-end
-
-local function interval_yield_handler(thread: thread): exception.Identity
-	local formatted_trace = debug.traceback(thread, logging.errors.interval_user_yielded(), 1)
-
-	logging.warn(formatted_trace)
-
-	return exception.new({
-		kind = "yielded",
-		trace = formatted_trace,
-	})
-end
+local dev_mode = _G.__DEV__ == true
 
 local function interval<T>(func: (dt: number) -> T, hz: number?, offset: number?): () -> T
 	local scope = graph.assert_stable_parent()
 
-	local ok, res = reactive_fn_calls.no_yield_call(func, interval_err_handler, interval_yield_handler, 0)
+	graph.set_group(graph.new_group("interval"))
 
-	if not ok then
-		logging.error(res.trace)
+	local initial_value
+	if dev_mode then
+		initial_value = no_yield(func, 0)
+	else
+		initial_value = func(0)
 	end
-
-	local node = graph.create_source_node(res)
+	local node = graph.create_source_node(initial_value)
 	local last_eval = offset and -offset or 0
-	local last_ok = true
+
+	graph.clear_group()
 
 	local function on_render(dt: number)
 		if hz ~= nil then
@@ -87,28 +31,14 @@ local function interval<T>(func: (dt: number) -> T, hz: number?, offset: number?
 			last_eval = 0
 		end
 
-		if not last_ok then
-			local ok, res = reactive_fn_calls.no_yield_call(func, silent_interval_err_handler, function()
-				return exception.new({
-					kind = "yielded",
-					trace = debug.traceback(logging.errors.interval_user_yielded(), 2),
-				})
-			end, dt)
-
-			if ok then
-				last_ok = true
-				graph.update_node(node, res)
-			end
-			return
-		end
-
-		local ok, res = reactive_fn_calls.no_yield_call(func, interval_err_handler, interval_yield_handler, dt)
-
-		if ok then
-			graph.update_node(node, res)
+		local new_value
+		if not dev_mode then
+			new_value = func(dt)
 		else
-			last_ok = false
+			new_value = no_yield(func, dt)
 		end
+
+		graph.update_source_node(node, new_value)
 	end
 
 	local disconnect = scheduler.on_render(on_render)

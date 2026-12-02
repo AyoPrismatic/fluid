@@ -1,8 +1,8 @@
-local process = require("@lute/process")
-local task = require("@lute/task")
+local process = require("@lune/process")
+local task = require("@lune/task")
 
 task.spawn(function()
-	process.run("rojo", {
+	process.exec("rojo", {
 		"sourcemap",
 		"roblox-tests.project.json",
 		"--output",
@@ -16,7 +16,7 @@ end)
 
 task.spawn(function()
 	-- stylua: ignore
-	process.run(
+	process.exec(
 		"rojo",
 		{ "serve", "roblox-tests.project.json" },
 		{ stdio = "forward" }
