@@ -182,32 +182,19 @@ local function evaluate(
 				tag = "reactive_child",
 				value = value,
 			})
-		elseif type(key) == "string" and typeof(get_property(inst, key)) == "RBXScriptSignal" then
+		elseif type(key) == "string" then
+			local is_event = typeof(get_property(inst, key)) == "RBXScriptSignal"
+			local is_function = type(value) == "function"
+
 			table.insert(resulting_array, {
-				tag = "event",
-				name = key,
-				event = value,
-			})
-		elseif
-			type(key) == "string"
-			and typeof(get_property(inst, key)) ~= "RBXScriptSignal"
-			and type(value) == "function"
-		then
-			table.insert(resulting_array, {
-				tag = "reactive_property",
+				tag = if is_event
+					then "event"
+					elseif is_function then "reactive_property"
+					else "property",
 				name = key,
 				value = value,
-			})
-		elseif
-			type(key) == "string"
-			and typeof(get_property(inst, key)) ~= "RBXScriptSignal"
-			and type(value) ~= "function"
-		then
-			table.insert(resulting_array, {
-				tag = "property",
-				name = key,
-				value = value,
-			})
+				event = if is_event then value else nil,
+			} :: any)
 		elseif typeof(value) == "Instance" then
 			table.insert(resulting_array, {
 				tag = "child",
