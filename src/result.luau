@@ -15,11 +15,13 @@ local function tostring_result<T>(result: FailResult<T>)
 	return `err: {result.err}, trace: {result.trace}`
 end
 
+local metatable = { __tostring = tostring_result }
+
 local function ok<T>(value: T): OkResult<T>
 	return setmetatable({
 		success = true :: true,
 		value = value :: T,
-	}, { __tostring = tostring_result })
+	}, metatable)
 end
 
 local function fail<T>(value: T, trace: string): FailResult<T>
@@ -27,7 +29,7 @@ local function fail<T>(value: T, trace: string): FailResult<T>
 		success = false :: false,
 		err = value,
 		trace = trace,
-	}, { __tostring = tostring_result })
+	}, metatable)
 end
 
 local function call<OK, T...>(fn: (T...) -> OK, ...: T...): Identity<OK, unknown>
