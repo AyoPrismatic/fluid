@@ -27,8 +27,10 @@ local create, source, root = fluid.create, fluid.source, fluid.root
 
 local function scoped(fn)
 	return function()
-		local destroy = root(fn)
-		destroy()
+		-- a root, but one that may yield in development mode
+		local node = fluid.graph.create_stable_node(false)
+		fluid.graph.run_as_unsafe(node, fn)
+		fluid.graph.destroy(node)
 	end
 end
 local function steps(n, dt)
