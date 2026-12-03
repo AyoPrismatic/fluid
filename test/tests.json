@@ -1,7 +1,7 @@
 {
-	"passed": 58,
+	"passed": 59,
 	"failed": 0,
-	"known_failures": 1,
+	"known_failures": 0,
 	"tests": [
 		{"id": "source/read-write", "status": "pass"},
 		{"id": "effect/runs-and-cleans-up", "status": "pass"},
@@ -58,7 +58,7 @@
 		{"id": "bug/interval-rate", "status": "pass"},
 		{"id": "bug/controls-of-destroyed-scopes", "status": "pass"},
 		{"id": "bug/show-false", "status": "pass"},
-		{"id": "bug/tags-are-shared", "status": "known_failure", "note": "removed too early"},
+		{"id": "bug/tags-are-shared", "status": "pass"},
 		{"id": "bug/messages-with-colons", "status": "pass"},
 		{"id": "graph/glitch-free-diamond", "status": "pass"},
 		{"id": "graph/unchanged-inputs-don't-rerun", "status": "pass"}

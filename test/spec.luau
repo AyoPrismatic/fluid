@@ -1127,7 +1127,7 @@ test("bug/show-false", scoped(function()
 	eq(fluid.show(source(false), true, false)(), false)
 end))
 
-known("bug/tags-are-shared", "removed too early", scoped(function()
+test("bug/tags-are-shared", scoped(function()
 	local current = source("Both")
 	local frame = H.instance("Frame", "Tagged")
 	frame:AddTag("Before")

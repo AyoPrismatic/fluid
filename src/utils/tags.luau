@@ -2,11 +2,26 @@ local action = require("../instances/action")
 local cleanup = require("../reactive/cleanup")
 local graph = require("../reactive/graph")
 
+-- how many bindings want a tag. tags that were there before are not counted, and stay
+local counts: { [Instance]: { [string]: number } } = setmetatable({}, { __mode = "k" }) :: any
+
 local function bind_tag(instance: Instance, tag: string)
+	local tag_counts = counts[instance] or {}
+	local count = tag_counts[tag] or 0
+	if count == 0 and instance:HasTag(tag) then
+		return
+	end
+
+	counts[instance] = tag_counts
+	tag_counts[tag] = count + 1
 	instance:AddTag(tag)
 
 	cleanup(function()
-		instance:RemoveTag(tag)
+		tag_counts[tag] -= 1
+		if tag_counts[tag] == 0 then
+			tag_counts[tag] = nil
+			instance:RemoveTag(tag)
+		end
 	end)
 end
 
