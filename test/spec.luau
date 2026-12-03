@@ -559,4 +559,630 @@ test("deferred/error-keeps-the-others", scoped(function()
 	eq(runs, 3)
 end))
 
+-- From the reviews (Opus 5.5, GPT 6.2 Sol) -------------------------------------------------------
+
+-- what Fluid warns about while fn runs
+local function warned(fn)
+	local list = H.scheduler.warnings
+	table.clear(list)
+	fn()
+	local copy = table.clone(list)
+	table.clear(list)
+	return copy
+end
+local function logged_effect(read)
+	local log = {}
+	fluid.effect(function()
+		table.insert(log, tostring(read()))
+	end)
+	return log
+end
+
+known("bug/effects-of-lists", "updates are missed", scoped(function()
+	for _, name in { "for_keys", "for_values" } do
+		local input = source({ a = "x", b = "y" })
+		local out = fluid[name](input, function(value)
+			return value
+		end)
+		local log = logged_effect(function()
+			return #out()
+		end)
+		input({ a = "x" })
+		input({ a = "x", c = "z", d = "w" })
+		input({})
+		deepEq(log, { "2", "1", "3", "0" })
+	end
+end))
+
+known("bug/effects-of-derives-that-write", "updates are missed", scoped(function()
+	local s, other = source(1), source(0)
+	local d = fluid.derive(function()
+		other(s())
+		return s()
+	end)
+	local log = logged_effect(d)
+	s(2)
+	s(3)
+	deepEq(log, { "1", "2", "3" })
+
+	local key = source("a")
+	local switched = fluid.switch_delay(key)({
+		a = function()
+			return "A"
+		end,
+		b = function()
+			return "B"
+		end,
+	})
+	log = logged_effect(function()
+		return table.concat(switched(), "+")
+	end)
+	key("b")
+	key("a")
+	deepEq(log, { "A", "B", "A" })
+end))
+
+known("bug/unchanged-derives-are-dependencies", "lost", scoped(function()
+	local s = source(1)
+	local positive = fluid.derive(function()
+		return s() > 0
+	end)
+	local text = fluid.derive(function()
+		return if positive() then "pos" else "neg"
+	end)
+	text()
+	s(2)
+	positive()
+	local log = logged_effect(text)
+	s(-1)
+	deepEq(log, { "pos", "neg" })
+end))
+
+-- random graphs of derives, effects and deferred effects against plain functions
+known("bug/random-graphs", "15 of 3000 differ", function()
+	local wrong = {}
+	for seed = 1, 1000 do
+		math.randomseed(seed)
+		local rnd, bad = math.random, false
+		root(function()
+			local values, sources, pure, nodes = {}, {}, {}, {}
+			for i = 1, 3 do
+				values[i] = rnd(0, 3)
+				sources[i] = source(values[i])
+				nodes[i] = sources[i]
+				pure[i] = function()
+					return values[i]
+				end
+			end
+			for i = 4, 4 + rnd(1, 6) do
+				local a, b, c, kind = rnd(1, i - 1), rnd(1, i - 1), rnd(1, i - 1), rnd(1, 3)
+				local function make(list)
+					return function()
+						if kind == 1 then
+							return (list[a]() + list[b]()) % 4
+						elseif kind == 2 then
+							return if list[a]() > 1 then list[b]() else list[c]()
+						end
+						return if list[a]() > 1 then 1 else 0
+					end
+				end
+				nodes[i], pure[i] = fluid.derive(make(nodes)), make(pure)
+			end
+			local effects = {}
+			local function value(list, e)
+				return list[e.a]() * 10 + (if list[e.a]() > 0 then list[e.b]() else 0)
+			end
+			local function add()
+				local e = { a = rnd(1, #nodes), b = rnd(1, #nodes), deferred = rnd(1, 3) == 1 }
+				table.insert(effects, e);
+				(if e.deferred then fluid.deferred else fluid.effect)(function()
+					e.seen = value(nodes, e)
+				end)
+			end
+			add()
+			for _ = 1, 15 do
+				local op = rnd(1, 6)
+				if op == 1 then
+					add()
+				elseif op == 2 then
+					local i = rnd(1, #nodes)
+					bad = bad or nodes[i]() ~= pure[i]()
+				else
+					local i = rnd(1, 3)
+					values[i] = rnd(0, 3)
+					sources[i](values[i])
+				end
+				if rnd(1, 2) == 1 then
+					step(0)
+				end
+				for _, e in effects do
+					bad = bad or not e.deferred and e.seen ~= value(pure, e)
+				end
+			end
+			step(0)
+			for _, e in effects do
+				bad = bad or e.seen ~= value(pure, e)
+			end
+		end)()
+		if bad then
+			table.insert(wrong, seed)
+		end
+	end
+	eq(#wrong, 0, `seed {wrong[1]}`)
+end)
+
+known("bug/a-cleanup-that-throws", "breaks all later writes", scoped(function()
+	local a, b, runs, cleaned = source(1), source(1), 0, 0
+	fluid.effect(function()
+		a()
+		fluid.cleanup(function()
+			error("bad")
+		end)
+	end)
+	local destroy = root(function()
+		fluid.cleanup(function()
+			error("bad")
+		end)
+		fluid.cleanup(function()
+			cleaned += 1
+		end)
+		fluid.effect(function()
+			b()
+			runs += 1
+		end)
+	end)
+	fluid.deferred(function()
+		a()
+		fluid.cleanup(function()
+			error("bad")
+		end)
+	end)
+	local warnings = warned(function()
+		a(2)
+		b(2)
+		step(0)
+		eq(runs, 2)
+		destroy()
+		b(3)
+	end)
+	eq(runs, 2)
+	eq(cleaned, 1)
+	eq(#warnings >= 3, true, "reported")
+end))
+
+known("bug/the-render-loop-survives-errors", "stops for good", function()
+	local alone = load(process.env.DEV ~= nil) -- keeps its own loop
+	local goal, value
+	warned(function()
+		alone.root(function()
+			goal = alone.source(0)
+			value = alone.spring(goal, 10, 1)
+			alone.lerp("text", 1)
+			local s = alone.source(0)
+			alone.deferred(function()
+				s()
+				alone.cleanup(function()
+					error("bad")
+				end)
+			end)
+			s(1)
+		end)
+		for _ = 1, 5 do
+			H.step(1 / 60)
+		end
+		goal(100)
+		for _ = 1, 200 do
+			H.step(1 / 60)
+		end
+	end)
+	alone.provide_scheduler()
+	H.takeErrors()
+	eq(math.abs(value() - 100) < 1, true, tostring(value()))
+end)
+
+known("bug/derives-that-fail-first", "never tracked", scoped(function()
+	local s = source(0)
+	local d = fluid.derive(function()
+		if s() == 0 then
+			error("zero")
+		end
+		return s()
+	end)
+	local seen
+	warned(function()
+		fluid.effect(function()
+			seen = d()
+		end)
+		s(1)
+	end)
+	eq(seen, 1)
+	s(2)
+	eq(seen, 2)
+end))
+
+known("bug/unneeded-derives-stay-asleep", "run with a nil", scoped(function()
+	local item = source({ name = "x" })
+	local name = fluid.derive(function()
+		return item().name
+	end)
+	local log
+	local warnings = warned(function()
+		log = logged_effect(function()
+			return if item() then name() else "none"
+		end)
+		item(nil)
+	end)
+	deepEq(log, { "x", "none" })
+	eq(#warnings, 0, warnings[1])
+end))
+
+known("bug/inner-derives-are-no-dependency", "an extra run", scoped(function()
+	local s, t, runs = source(1), source(false), 0
+	local inner = fluid.derive(function()
+		return s()
+	end)
+	local outer = fluid.derive(function()
+		return inner() > 0
+	end)
+	outer()
+	fluid.effect(function()
+		runs += 1
+		if t() then
+			outer()
+		end
+	end)
+	s(2)
+	t(true)
+	s(3)
+	s(4)
+	eq(runs, 2)
+end))
+
+known("bug/writes-in-untrack", "lost", scoped(function()
+	local s = source(1)
+	fluid.effect(function()
+		if s() < 4 then
+			fluid.untrack(function()
+				s(s() + 1)
+			end)
+		end
+	end)
+	eq(s(), 4)
+
+	local id = source(1)
+	local value = fluid.async(function()
+		local current = id()
+		return fluid.untrack(function()
+			task.wait(0.2)
+			return current * 10
+		end)
+	end)
+	task.wait(0.05)
+	id(2)
+	step(0)
+	task.wait(1)
+	eq(value(), 20)
+end))
+
+known("bug/deferred-writes-its-own-dependency", "lost", scoped(function()
+	local s = source(1)
+	fluid.deferred(function()
+		if s() < 4 then
+			s(s() + 1)
+		end
+	end)
+	for _ = 1, 5 do
+		step(0)
+	end
+	eq(s(), 4)
+end))
+
+known("bug/untrack-keeps-the-stack", "starts at untrack", scoped(function()
+	local function failing_function()
+		error("inner")
+	end
+	local warnings = warned(function()
+		fluid.effect(function()
+			fluid.untrack(function()
+				failing_function()
+			end)
+		end)
+	end)
+	eq(string.find(warnings[1], "failing_function", 1, true) ~= nil, true, warnings[1])
+end))
+
+known("bug/errors-of-effects-that-destroy-themselves", "lost", function()
+	local s = source(1)
+	local warnings = warned(function()
+		root(function(destroy)
+			fluid.effect(function()
+				if s() == 2 then
+					destroy()
+					error("lost error")
+				end
+			end)
+			s(2)
+		end)
+	end)
+	eq(#warnings, 1)
+	throws(function()
+		root(function(destroy)
+			destroy()
+			error("real error")
+		end)
+	end, "real error")
+	local value
+	root(function(destroy)
+		value = fluid.derive(function()
+			destroy()
+			return 5
+		end)
+	end)
+	eq(value(), 5)
+end)
+
+known("bug/a-derive-that-reads-itself", "nil in development mode", scoped(function()
+	local d
+	d = fluid.derive(function()
+		return d()
+	end)
+	warned(function()
+		eq(pcall(d), false)
+	end)
+	local dev = load(true)
+	dev.provide_scheduler()
+	warned(function()
+		dev.root(function()
+			local e
+			e = dev.derive(function()
+				return e()
+			end)
+			eq(pcall(e), false)
+		end)
+	end)
+end))
+
+known("bug/an-async-hides-its-own-scope", "can't cancel itself", scoped(function()
+	local ready = source(false)
+	local view = fluid.show(function()
+		return not ready()
+	end, function()
+		fluid.async(function()
+			task.wait(0.1)
+			ready(true)
+			return 1
+		end)
+		return "loading"
+	end, "done")
+	local log = logged_effect(view)
+	task.wait(0.5)
+	deepEq(log, { "loading", "done" })
+end))
+
+known("bug/a-child-between-two-containers", "unparented by the old one", scoped(function()
+	local where, item = source("one"), create("Frame")({ Name = "item" })
+	local containers = {}
+	for _, name in { "one", "two" } do
+		containers[name] = create("Frame")({
+			function()
+				return if where() == name then item else nil
+			end,
+		})
+	end
+	step(0)
+	eq(item.Parent, containers.one)
+	where("two")
+	step(0)
+	eq(item.Parent, containers.two)
+	where("one")
+	step(0)
+	eq(item.Parent, containers.one)
+end))
+
+local function alive(weak)
+	H.collect()
+	local n = 0
+	for _ in weak do
+		n += 1
+	end
+	return n
+end
+
+known("bug/leaks", "cancelled threads and nested roots", scoped(function()
+	local id, threads, roots = source(0), setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+	local destroy = root(function()
+		fluid.async(function()
+			id()
+			threads[coroutine.running()] = true
+			task.wait(1000)
+		end)
+		fluid.effect(function()
+			id()
+			root(function()
+				roots[fluid.graph.get_scope()] = true
+			end)
+		end)
+	end)
+	for i = 1, 20 do
+		id(i)
+		step(0)
+	end
+	destroy()
+	local a, b = alive(threads), alive(roots)
+	eq(a <= 1 and b <= 1, true, `{a} threads, {b} roots`)
+end))
+
+known("bug/delays-end-with-their-parent", "run later", function()
+	for _, name in { "for_keys", "for_values", "switch_delay" } do
+		local input, weak = source({ a = "a" }), setmetatable({}, { __mode = "v" })
+		local destroy, out = root(function()
+			local function made()
+				local value = {}
+				weak[1] = value
+				return value, 100
+			end
+			if name == "switch_delay" then
+				return fluid.switch_delay(function()
+					return input().a
+				end)({ a = made })
+			end
+			return fluid[name](input, made)
+		end)
+		out()
+		input({})
+		out()
+		destroy()
+		out = nil
+		H.collect()
+		eq(weak[1], nil, name)
+	end
+end)
+
+known("bug/transforms-that-fail", "leave live effects", scoped(function()
+	for _, name in { "for_keys", "for_values" } do
+		local input, tick, made, live = source({ a = "x" }), source(0), 0, 0
+		local out = fluid[name](input, function()
+			made += 1
+			fluid.effect(function()
+				tick()
+				live += 1
+			end)
+			if made <= 3 then
+				error("boom")
+			end
+			return made
+		end)
+		warned(function()
+			for _ = 1, 5 do
+				pcall(out)
+				input({ a = "x" })
+			end
+		end)
+		out()
+		live = 0
+		tick(1)
+		eq(live, 1, name)
+	end
+end))
+
+known("bug/an-interval-that-stops-in-its-step", "the next one is skipped", scoped(function()
+	local destroy, n = nil, 0
+	destroy = root(function()
+		fluid.interval(function()
+			if destroy then
+				destroy()
+			end
+		end)
+	end)
+	fluid.interval(function()
+		n += 1
+	end)
+	step(0.1)
+	eq(n, 2)
+end))
+
+known("bug/interval-rate", "an exact period is skipped", scoped(function()
+	local n, total = -1, 0
+	fluid.interval(function(dt)
+		n += 1
+		total += dt
+	end, 4)
+	for _ = 1, 8 do
+		step(0.25)
+	end
+	eq(n, 8)
+	eq(total, 2)
+	n, total = -1, 0
+	fluid.interval(function(dt)
+		n += 1
+		total += dt
+	end, 25)
+	for _ = 1, 600 do
+		step(1 / 60)
+	end
+	eq(n >= 245 and n <= 250, true, tostring(n))
+	eq(total > 9.9 and total <= 10.0001, true, tostring(total))
+end))
+
+known("bug/controls-of-destroyed-scopes", "start again", function()
+	local goal, set = source(0), nil
+	local destroy, value, control, asynced = root(function()
+		local a = fluid.async(function(setter)
+			set = setter
+			return 1
+		end)
+		local v, c = fluid.spring(goal, 1, 1)
+		return v, c, a
+	end)
+	eq(asynced(), 1)
+	destroy()
+	control({ position = 10 })
+	step(1 / 60)
+	eq(value(), 0)
+	set(99)
+	eq(asynced(), 1)
+end)
+
+known("bug/show-false", "nil", scoped(function()
+	eq(fluid.show(source(false), true, false)(), false)
+end))
+
+known("bug/tags-are-shared", "removed too early", scoped(function()
+	local current = source("Both")
+	local frame = H.instance("Frame", "Tagged")
+	frame:AddTag("Before")
+	local destroy = root(function()
+		fluid.bind(frame, { fluid.tags({ "Both", "Before", current }) })
+	end)
+	step(0)
+	eq(frame:HasTag("Both"), true)
+	current("Other")
+	step(0)
+	eq(frame:HasTag("Both") and frame:HasTag("Other"), true)
+	destroy()
+	eq(frame:HasTag("Both") or frame:HasTag("Other"), false)
+	eq(frame:HasTag("Before"), true)
+end))
+
+known("bug/messages-with-colons", "cut", scoped(function()
+	local warnings = warned(function()
+		fluid.effect(function()
+			error("event at 10:30: nothing to do")
+		end)
+	end)
+	eq(string.find(warnings[1], "event at 10:30: nothing to do", 1, true) ~= nil, true, warnings[1])
+end))
+
+test("graph/glitch-free-diamond", scoped(function()
+	local s = source(1)
+	local a = fluid.derive(function()
+		return s() * 2
+	end)
+	local b = fluid.derive(function()
+		return s() * 3
+	end)
+	local log = logged_effect(function()
+		return a() + b()
+	end)
+	s(2)
+	s(3)
+	deepEq(log, { "5", "10", "15" })
+end))
+
+test("graph/unchanged-inputs-don't-rerun", scoped(function()
+	local s, runs = source(1), 0
+	local positive = fluid.derive(function()
+		return s() > 0
+	end)
+	local after = fluid.derive(function()
+		runs += 1
+		return positive()
+	end)
+	fluid.effect(after)
+	for i = 2, 20 do
+		s(i)
+	end
+	eq(runs <= 2, true, tostring(runs))
+end))
+
 H.finish("test/tests.json")
