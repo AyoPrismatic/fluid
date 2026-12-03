@@ -24,6 +24,12 @@ local function indexes<K, VI, VO>(
 	local output_delays: { [K]: number? } = {}
 	local output_active: { [K]: graph.SourceNode<boolean> } = {}
 	local destruction_threads: { [K]: thread } = {}
+	graph.push_cleanup(child_parent, function()
+		for _, thread in destruction_threads do
+			scheduler.cancel(thread)
+		end
+		table.clear(destruction_threads)
+	end)
 	local reactive_node = graph.create_reactive_node(child_parent, false, "lazy", {})
 	-- due to how the hybrid push pull graph works, we can't invalidate the reactive
 	-- node. doing so will cause the graph to look at it's dependencies and
@@ -93,8 +99,14 @@ local function indexes<K, VI, VO>(
 					return active_node.cached_value
 				end
 
-				local result: VO, delay: number? =
-					graph.run_as_unsafe(output_node, transform, read_value, key, read_active)
+				local scope = graph.get_scope()
+				local ok, result: VO, delay: number? =
+					pcall(graph.run_as_unsafe, output_node, transform, read_value, key, read_active)
+				if not ok then
+					graph.set_scope(scope)
+					graph.destroy(output_node)
+					error(result, 0)
+				end
 
 				if delay then
 					output_delays[key] = delay

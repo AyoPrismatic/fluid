@@ -24,6 +24,12 @@ local function values<V, KI, KO>(
 	local output_delays: { [V]: number? } = {}
 	local output_active: { [V]: graph.SourceNode<boolean> } = {}
 	local destruction_threads: { [V]: thread } = {}
+	graph.push_cleanup(child_parent, function()
+		for _, thread in destruction_threads do
+			scheduler.cancel(thread)
+		end
+		table.clear(destruction_threads)
+	end)
 	local reactive_node = graph.create_reactive_node(child_parent, false, "lazy", {})
 	-- due to how the hybrid push pull graph works, we can't invalidate the reactive
 	-- node. doing so will cause the graph to look at it's dependencies and
@@ -39,7 +45,6 @@ local function values<V, KI, KO>(
 		output_active[value] = nil
 		output_delays[value] = nil
 		destruction_threads[value] = nil
-		graph.invalidate(reactive_node)
 	end
 
 	local function destroy_delayed(value: V)
@@ -95,13 +100,19 @@ local function values<V, KI, KO>(
 					return key_node.cached_value
 				end
 
-				local function read_active(): KI
+				local function read_active(): boolean
 					graph.push_dependency(active_node)
 					return active_node.cached_value
 				end
 
-				local result: KO, delay: number? =
-					graph.run_as_unsafe(output_node, transform, value, read_key, read_active)
+				local scope = graph.get_scope()
+				local ok, result: KO, delay: number? =
+					pcall(graph.run_as_unsafe, output_node, transform, value, read_key, read_active)
+				if not ok then
+					graph.set_scope(scope)
+					graph.destroy(output_node)
+					error(result, 0)
+				end
 
 				if delay then
 					output_delays[value] = delay

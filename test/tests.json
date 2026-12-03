@@ -1,7 +1,7 @@
 {
-	"passed": 52,
+	"passed": 54,
 	"failed": 0,
-	"known_failures": 7,
+	"known_failures": 5,
 	"tests": [
 		{"id": "source/read-write", "status": "pass"},
 		{"id": "effect/runs-and-cleans-up", "status": "pass"},
@@ -52,8 +52,8 @@
 		{"id": "bug/an-async-hides-its-own-scope", "status": "pass"},
 		{"id": "bug/a-child-between-two-containers", "status": "pass"},
 		{"id": "bug/leaks", "status": "pass"},
-		{"id": "bug/delays-end-with-their-parent", "status": "known_failure", "note": "run later"},
-		{"id": "bug/transforms-that-fail", "status": "known_failure", "note": "leave live effects"},
+		{"id": "bug/delays-end-with-their-parent", "status": "pass"},
+		{"id": "bug/transforms-that-fail", "status": "pass"},
 		{"id": "bug/an-interval-that-stops-in-its-step", "status": "known_failure", "note": "the next one is skipped"},
 		{"id": "bug/interval-rate", "status": "known_failure", "note": "an exact period is skipped"},
 		{"id": "bug/controls-of-destroyed-scopes", "status": "known_failure", "note": "start again"},

@@ -1012,7 +1012,7 @@ test("bug/leaks", scoped(function()
 	eq(a <= 1 and b <= 1, true, `{a} threads, {b} roots`)
 end))
 
-known("bug/delays-end-with-their-parent", "run later", function()
+test("bug/delays-end-with-their-parent", function()
 	for _, name in { "for_keys", "for_values", "switch_delay" } do
 		local input, weak = source({ a = "a" }), setmetatable({}, { __mode = "v" })
 		local destroy, out = root(function()
@@ -1038,7 +1038,7 @@ known("bug/delays-end-with-their-parent", "run later", function()
 	end
 end)
 
-known("bug/transforms-that-fail", "leave live effects", scoped(function()
+test("bug/transforms-that-fail", scoped(function()
 	for _, name in { "for_keys", "for_values" } do
 		local input, tick, made, live = source({ a = "x" }), source(0), 0, 0
 		local out = fluid[name](input, function()

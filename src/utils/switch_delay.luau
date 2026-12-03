@@ -107,12 +107,20 @@ local function switch<Key, Result>(condition: () -> Key)
 			return p
 		end
 
+		local threads = {}
+		graph.push_cleanup(parent_node, function()
+			for _, thread in threads do
+				scheduler.cancel(thread)
+			end
+			table.clear(threads)
+		end)
+
 		local reactive = graph.create_reactive_node(parent_node, update, "lazy", {
 			previous_effect = nil,
 			scopes = {},
 			active_nodes = {},
 			delay_by = {},
-			threads = {},
+			threads = threads,
 			result_values = {},
 		})
 
