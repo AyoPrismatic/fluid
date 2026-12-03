@@ -45,7 +45,7 @@ local function over_dampened(
 		(exp1 * z1 - exp2 * z2) * neg_half_over_alpha_speed
 end
 
-local function coefficients(
+local function compute(
 	t: number,
 	damping: number,
 	speed: number
@@ -61,6 +61,23 @@ local function coefficients(
 	else
 		return under_dampened(t, speed, damping)
 	end
+end
+
+-- springs of one frame often share the arguments
+local last_t: number?, last_damping: number?, last_speed: number?
+local pos_pos: number, pos_vel: number, vel_pos: number, vel_vel: number = 1, 0, 0, 1
+
+local function coefficients(
+	t: number,
+	damping: number,
+	speed: number
+): (number, number, number, number)
+	if t ~= last_t or damping ~= last_damping or speed ~= last_speed then
+		last_t, last_damping, last_speed = t, damping, speed
+		pos_pos, pos_vel, vel_pos, vel_vel = compute(t, damping, speed)
+	end
+
+	return pos_pos, pos_vel, vel_pos, vel_vel
 end
 
 return coefficients

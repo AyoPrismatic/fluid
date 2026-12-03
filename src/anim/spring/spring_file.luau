@@ -89,31 +89,17 @@ local function unpack_type(
 	return error("unreachable")
 end
 
-local function subtract(a: { number }, b: { number })
-	local c = table.clone(a)
-	for idx, value in c do
-		c[idx] = value - b[idx]
-	end
-	return c
-end
-
-local function magnitude(a: { number })
-	local d = 0
-	for idx, value in a do
-		d += value ^ 2
-	end
-	return d
-end
-
 local function step_spring<T>(state: SpringState, delta_time: number)
 	local pos_pos, pos_vel, vel_pos, vel_vel = coefficients(delta_time, state.damping, state.speed)
 	local low_velocity = true
+	local position, velocity, target = state.position, state.velocity, state.target
+	local squared_distance = 0
 
 	-- iterate and solve the spring for each value in our SpringValue
 	for i = 1, state.elements do
-		local start_pos = state.position[i]
-		local target_pos = state.target[i]
-		local start_vel = state.velocity[i]
+		local start_pos = position[i]
+		local target_pos = target[i]
+		local start_vel = velocity[i]
 		local start_delta = start_pos - target_pos
 
 		-- todo: vectorize?
@@ -127,18 +113,19 @@ local function step_spring<T>(state: SpringState, delta_time: number)
 
 		local next_position = next_delta + target_pos
 
-		state.position[i] = next_position
-		state.velocity[i] = next_velocity
+		position[i] = next_position
+		velocity[i] = next_velocity
+		squared_distance += (next_position - target_pos) ^ 2
 
 		if math.abs(next_velocity) > SLEEP_VELOCITY then
 			low_velocity = false
 		end
 	end
 
-	if low_velocity and magnitude(subtract(state.position, state.target)) < SLEEP_DISTANCE then
+	if low_velocity and squared_distance < SLEEP_DISTANCE then
 		for i = 1, state.elements do
-			state.position[i] = state.target[i]
-			state.velocity[i] = 0
+			position[i] = target[i]
+			velocity[i] = 0
 		end
 		active_springs[state] = nil
 	end
