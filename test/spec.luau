@@ -1104,7 +1104,7 @@ test("bug/interval-rate", scoped(function()
 	eq(m >= 248 and m <= 250, true, tostring(m))
 end))
 
-known("bug/controls-of-destroyed-scopes", "start again", function()
+test("bug/controls-of-destroyed-scopes", function()
 	local goal, set = source(0), nil
 	local destroy, value, control, asynced = root(function()
 		local a = fluid.async(function(setter)

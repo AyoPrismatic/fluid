@@ -177,6 +177,8 @@ function spring_file.create<T>(
 		unpacked_value = call.value :: any,
 	}
 
+	local destroyed = false
+
 	local function on_update()
 		local input_as_value = read(input)
 
@@ -185,14 +187,17 @@ function spring_file.create<T>(
 
 		spring_state.target = array
 
-		-- need luau feature: bounded generics
-		active_springs[spring_state] = output :: any
+		if not destroyed then
+			-- need luau feature: bounded generics
+			active_springs[spring_state] = output :: any
+		end
 
 		return nil
 	end
 
 	local parent = graph.assert_stable_parent()
 	graph.push_cleanup(parent, function()
+		destroyed = true
 		active_springs[spring_state] = nil
 	end)
 

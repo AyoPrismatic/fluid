@@ -1,7 +1,7 @@
 {
-	"passed": 56,
+	"passed": 57,
 	"failed": 0,
-	"known_failures": 3,
+	"known_failures": 2,
 	"tests": [
 		{"id": "source/read-write", "status": "pass"},
 		{"id": "effect/runs-and-cleans-up", "status": "pass"},
@@ -56,7 +56,7 @@
 		{"id": "bug/transforms-that-fail", "status": "pass"},
 		{"id": "bug/an-interval-that-stops-in-its-step", "status": "pass"},
 		{"id": "bug/interval-rate", "status": "pass"},
-		{"id": "bug/controls-of-destroyed-scopes", "status": "known_failure", "note": "start again"},
+		{"id": "bug/controls-of-destroyed-scopes", "status": "pass"},
 		{"id": "bug/show-false", "status": "known_failure", "note": "nil"},
 		{"id": "bug/tags-are-shared", "status": "known_failure", "note": "removed too early"},
 		{"id": "bug/messages-with-colons", "status": "pass"},
