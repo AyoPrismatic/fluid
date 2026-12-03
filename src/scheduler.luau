@@ -9,7 +9,12 @@ local scheduler = {
 }
 
 function scheduler.step(delta_time: number)
-	for _, callback in connections do
+	local current = connections
+	for _, callback in current do
+		-- removed in this step
+		if current ~= connections and not table.find(connections, callback) then
+			continue
+		end
 		task.spawn(callback, delta_time)
 	end
 end
@@ -35,7 +40,10 @@ function scheduler.on_render(fn: RenderCallback)
 	return function()
 		local index = table.find(connections, fn)
 		if index then
+			-- a copy, step() can be in the list
+			connections = table.clone(connections)
 			table.remove(connections, index)
+			scheduler.connections = connections
 		end
 	end
 end

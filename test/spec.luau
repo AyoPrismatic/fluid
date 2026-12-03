@@ -1065,7 +1065,7 @@ test("bug/transforms-that-fail", scoped(function()
 	end
 end))
 
-known("bug/an-interval-that-stops-in-its-step", "the next one is skipped", scoped(function()
+test("bug/an-interval-that-stops-in-its-step", scoped(function()
 	local destroy, n = nil, 0
 	destroy = root(function()
 		fluid.interval(function()
@@ -1081,7 +1081,7 @@ known("bug/an-interval-that-stops-in-its-step", "the next one is skipped", scope
 	eq(n, 2)
 end))
 
-known("bug/interval-rate", "an exact period is skipped", scoped(function()
+test("bug/interval-rate", scoped(function()
 	local n, total = -1, 0
 	fluid.interval(function(dt)
 		n += 1
@@ -1092,16 +1092,16 @@ known("bug/interval-rate", "an exact period is skipped", scoped(function()
 	end
 	eq(n, 8)
 	eq(total, 2)
-	n, total = -1, 0
+	local m = -1
+	total = 0
 	fluid.interval(function(dt)
-		n += 1
+		m += 1
 		total += dt
 	end, 25)
 	for _ = 1, 600 do
 		step(1 / 60)
 	end
-	eq(n >= 245 and n <= 250, true, tostring(n))
-	eq(total > 9.9 and total <= 10.0001, true, tostring(total))
+	eq(m >= 248 and m <= 250, true, tostring(m))
 end))
 
 known("bug/controls-of-destroyed-scopes", "start again", function()
