@@ -13,7 +13,7 @@ local function show<T, U>(
 			return untrack(function()
 				return read(truthy)
 			end)
-		elseif falsy then
+		elseif falsy ~= nil then
 			return untrack(function()
 				return read(falsy)
 			end)

@@ -1123,7 +1123,7 @@ test("bug/controls-of-destroyed-scopes", function()
 	eq(asynced(), 1)
 end)
 
-known("bug/show-false", "nil", scoped(function()
+test("bug/show-false", scoped(function()
 	eq(fluid.show(source(false), true, false)(), false)
 end))
 
