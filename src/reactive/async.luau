@@ -27,6 +27,10 @@ local function async<T>(callback: (set: (T) -> ()) -> T): (() -> T, () -> State)
 	local state: graph.SourceNode<State> = graph.create_source_node("ok") :: any
 
 	local function set(new: T)
+		if value.state == "dead" then
+			return
+		end
+
 		graph.update_source_node(value :: any, new)
 	end
 
@@ -49,11 +53,17 @@ local function async<T>(callback: (set: (T) -> ()) -> T): (() -> T, () -> State)
 			end
 
 			graph.update_source_node(state, "ok")
-			value.state = "clean"
+			if value.state ~= "dead" then
+				value.state = "clean"
+			end
 		end)
 
 		graph.push_cleanup(reactive_node, function()
-			task.cancel(thread)
+			-- it can be the thread which destroys this scope
+			if coroutine.status(thread) == "suspended" then
+				task.cancel(thread)
+				graph.forget_thread(thread)
+			end
 		end)
 	end
 

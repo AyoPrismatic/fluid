@@ -57,6 +57,10 @@ export type ReactiveNode<T> = {
 	-- thread: the node is already being recomputed - throw an error!
 	-- dead: the node is dead
 	state: "clean" | "dirty" | thread | "dead",
+	-- the version when the effect last ran: dependencies that changed later make it run again
+	last_run: number,
+	-- untrack() is running
+	untracked: boolean?,
 
 	cached_value: T,
 
@@ -69,13 +73,14 @@ export type ReactiveNode<T> = {
 export type Node<T> = ReactiveNode<T> | StableNode<T>
 
 local graph
-local pending_eval: { ReactiveNode<unknown> } = {}
-local processing_node: { [thread]: Node<unknown> } = {}
+local processing_node: { [thread]: Node<unknown> } = setmetatable({}, { __mode = "k" }) :: any
 local node_groups: { [Node<unknown> | SourceNode<unknown>]: NodeGroup } = setmetatable(
 	{},
 	{ __mode = "k" }
 )
 local deferred_nodes = {}
+-- deferred nodes that wrote to a dependency of their own, they run again in the next flush
+local deferred_again = {}
 local current_group: NodeGroup? = nil
 local version = 0
 
@@ -90,6 +95,11 @@ end
 
 local function set_scope(node: Node<any>?)
 	processing_node[coroutine.running()] = node
+end
+
+-- for threads that get cancelled, they can't reset their scope
+local function forget_thread(thread: thread)
+	processing_node[thread] = nil
 end
 
 local function new_group(name: string): NodeGroup
@@ -126,6 +136,11 @@ local function run_as_unsafe<T..., U...>(owner: Node<any>?, fn: (U...) -> T..., 
 	local previous_processing = get_scope()
 	set_scope(owner)
 
+	-- development mode runs effects in a thread of their own
+	if owner and type(owner.state) == "thread" then
+		(owner :: any).state = coroutine.running()
+	end
+
 	local a, b = fn(...)
 
 	set_scope(previous_processing)
@@ -159,29 +174,35 @@ local function defer_node<T>(node: ReactiveNode<T>)
 	if node.state == "dirty" then
 		return
 	end
+	table.insert(if type(node.state) == "thread" then deferred_again else deferred_nodes, node)
 	node.state = "dirty" :: any
-	table.insert(deferred_nodes, node)
 
 	if deferred_thread == nil then
 		deferred_thread = scheduler.defer(function()
 			assert(graph)
 
-			graph.flush_deferred_nodes()
 			deferred_thread = nil
+			graph.flush_deferred_nodes()
 		end)
 	end
 end
 
 local function push_dependency<T>(node: SourceNode<T> | ReactiveNode<T>)
 	local scope = get_scope()
-	if not (scope and scope.effect) then
+	if not (scope and scope.effect) or scope.untracked then
 		return
 	end
 
 	assert(scope ~= node, `node tried to add itself as dependency`)
 
+	-- the same read again, as in a loop
+	local depending_on = scope.depending_on
+	if depending_on[#depending_on] == node then
+		return
+	end
+
 	table.insert(node.dependents, scope)
-	table.insert(scope.depending_on, node)
+	table.insert(depending_on, node)
 end
 
 local function find_and_swap_pop<T>(t: { T }, v: T)
@@ -192,16 +213,23 @@ local function find_and_swap_pop<T>(t: { T }, v: T)
 end
 
 local function flush_cleanups<T>(node: Node<T>)
-	for _, fn in node.cleanups do
-		fn()
+	local cleanups = node.cleanups
+	if cleanups[1] == nil then
+		return
 	end
 
-	table.clear(node.cleanups)
+	-- one that throws must not stop the others, or run again
+	(node :: any).cleanups = {}
+	for _, fn in cleanups do
+		local ok, err = pcall(fn)
+		if not ok then
+			logging.warn(`cleanup error: {err}`)
+		end
+	end
 end
 
 local function remove_dependencies<T>(node: Node<T>)
-	-- untrack() takes the effect away while it runs
-	if not node.depending_on then
+	if not node.depending_on then -- a stable node
 		return
 	end
 
@@ -247,28 +275,19 @@ local function is_similar(a: unknown, b: unknown): boolean
 	return if both_are_tables then false else a == b
 end
 
-local function update_node<T>(node: ReactiveNode<T>): result.Identity<T, string>
-	local should_reevaluate = #node.depending_on == 0
+--- Runs the effect of a dirty node if one of its dependencies changed. Returns the failure, if there is one.
+local function refresh<T>(node: ReactiveNode<T>): result.Identity<T, string>?
+	local changed = #node.depending_on == 0
 	for _, dependency in node.depending_on do
-		-- a dependency was evaluated after this dependency was invalidated
-		if dependency.last_evaluation > node.last_evaluation then
-			should_reevaluate = true
-			break
-		elseif dependency.state == "clean" then
-			continue
-		end
-		-- the dependency is dirty, so we have to reevaluate that dependency
 		if dependency.state == "dirty" then
-			update_node(dependency :: ReactiveNode<T>)
-			if dependency.last_evaluation < node.last_evaluation then
-				continue
-			end
-			should_reevaluate = true
-			break
+			refresh(dependency :: ReactiveNode<T>)
 		end
-		-- if the dependency is running on the same thread, we have a recursive dependency, otherwise
-		-- it's fine to just recompute the value and have it invalidate later
-		if dependency.state == coroutine.running() then
+
+		if dependency.last_evaluation > node.last_run then
+			changed = true
+			break
+		elseif dependency.state == coroutine.running() then
+			-- it is being computed further up. the node stays dirty
 			return result.fail(
 				`a recursive dependency has been found, which may result in an infinite loop. this should be unreachable`,
 				debug.traceback(nil, 2)
@@ -276,94 +295,96 @@ local function update_node<T>(node: ReactiveNode<T>): result.Identity<T, string>
 		end
 	end
 
-	if not should_reevaluate then
+	if node.state == "dead" then
+		return nil
+	end
+
+	if not changed then
 		node.state = "clean"
-		return result.ok(node.cached_value)
+		return nil
 	end
 
 	flush_cleanups(node)
 	destroy_owned(node)
 	remove_dependencies(node)
 
+	local started = version
 	node.state = coroutine.running()
+	node.untracked = nil
 	local previous_result = node.cached_value
 	local call = run_as(node, node.effect, previous_result)
+
+	if not call.success then
+		logging.warn(`effect error: {call.err} {call.trace}`)
+	end
 
 	if node.state == "dead" then -- it destroyed itself
 		flush_cleanups(node)
 		destroy_owned(node)
 		remove_dependencies(node)
-		return result.ok(previous_result)
+		if call.success and node.evaluation ~= "async" then
+			node.cached_value = call.value
+		end
+	elseif node.state == "dirty" then
+		-- it wrote to one of its dependencies
+		node.last_run = started
+	else
+		-- also if it errored, we don't want to re-run it for the same values
+		node.state = "clean"
+		node.last_run = version
 	end
 
-	-- we mark it as clean and bump the evaluation value since we don't
-	-- want to re-run the node even if it errored
-	node.state = "clean"
-
-	if call.success then
-		push_dependency(node)
-
-		if
-			node.evaluation ~= "eager" and is_similar(previous_result, call.value)
-			or node.evaluation == "async"
-		then
-			return result.ok(node.cached_value)
-		end
-
-		node.last_evaluation = bump_version()
-		node.cached_value = call.value
-
-		return result.ok(node.cached_value)
-	else
-		logging.warn(`effect error: {call.err} {call.trace}`)
+	if not call.success then
 		return result.fail(`effect error: {call.err}`, call.trace)
 	end
-end
 
-local function is_dirty<T>(node: ReactiveNode<T>)
-	if node.state == "clean" then
-		return false
+	if
+		node.state ~= "dead"
+		and node.evaluation ~= "async"
+		and (node.evaluation == "eager" or not is_similar(previous_result, call.value))
+	then
+		node.last_evaluation = bump_version()
+		node.cached_value = call.value
 	end
 
-	for _, dependency in node.depending_on do
-		-- if a dependent was evaluated after this node was evaluated, it's dirty
-		if dependency.effect and dependency.state == "dirty" then
-			-- make sure the dependency isn't dirty
-			update_node(dependency :: ReactiveNode<T>)
-		end
-
-		if dependency.last_evaluation > node.last_evaluation then
-			return true
-		end
-	end
-
-	return #node.depending_on == 0
+	return nil
 end
 
 local function evaluate_node<T>(node: SourceNode<T> | ReactiveNode<T>): result.Identity<T, string>
-	if node.effect == false or node.state == "clean" then
+	local state = node.state
+	if node.effect == false or state == "clean" then
 		push_dependency(node :: SourceNode<T> | ReactiveNode<T>)
+	elseif state == "dirty" then
+		-- what the dependencies read is no dependency of the reader
+		local thread = coroutine.running()
+		local scope = processing_node[thread]
+		processing_node[thread] = nil
+		local failure = refresh(node :: ReactiveNode<T>)
+		processing_node[thread] = scope
 
-		return result.ok(node.cached_value)
-	elseif coroutine.running() == node.state then
+		-- also after an error, the reader wants to know when it is fixed
+		if node.state ~= "dead" then
+			push_dependency(node)
+		end
+
+		if failure then
+			return failure
+		end
+	elseif coroutine.running() == state then
 		return result.fail(
 			`this creates a recursive dependency, which can result in creating a infinite loop.`,
 			debug.traceback(nil, 2)
 		)
-	elseif type(node.state) == "thread" then
-		--todo: should this be allowed?
-		return result.ok(node.cached_value)
-	elseif node.state == "dead" then
-		return result.ok(node.cached_value)
-	elseif is_dirty(node :: ReactiveNode<T>) then
-		return update_node(node :: ReactiveNode<T>)
-	else
-		node.state = "clean" :: any
-		return result.ok(node.cached_value)
 	end
+
+	-- todo: should it be allowed to read a node that another thread computes?
+	return result.ok(node.cached_value)
 end
 
-local function invalidate_loop<T>(node: SourceNode<T> | ReactiveNode<T>)
+local function invalidate_loop<T>(
+	node: SourceNode<T> | ReactiveNode<T>,
+	pending: { ReactiveNode<any> }
+)
 	if node.state == "dirty" then
 		return
 	end
@@ -372,10 +393,10 @@ local function invalidate_loop<T>(node: SourceNode<T> | ReactiveNode<T>)
 		if value.state == "dead" then
 			continue
 		end
-		invalidate_loop(value)
+		invalidate_loop(value, pending)
 		if value.evaluation == "eager" or value.evaluation == "async" then
 			value.state = "dirty"
-			table.insert(pending_eval, value)
+			table.insert(pending, value)
 		elseif value.evaluation == "deferred" then
 			defer_node(value)
 		elseif value.evaluation == "lazy" then
@@ -385,22 +406,46 @@ local function invalidate_loop<T>(node: SourceNode<T> | ReactiveNode<T>)
 end
 
 local function invalidate<T>(node: ReactiveNode<T> | SourceNode<T>)
-	invalidate_loop(node)
+	if node.dependents[1] == nil then
+		return
+	end
 
-	for _, node in pending_eval do
-		for _, dependent in node.depending_on do
-			run_as_unsafe(nil, evaluate_node, dependent)
+	-- a list of its own: effects can write to sources
+	local pending = {}
+	invalidate_loop(node, pending)
+
+	local thread = coroutine.running()
+	local scope = processing_node[thread]
+	processing_node[thread] = nil
+
+	for _, value in pending do
+		if value.state ~= "dirty" or not value.effect then
+			continue
 		end
 
-		run_as_unsafe(nil, evaluate_node, node)
+		-- in the order they were read. what comes after a change may not be needed anymore
+		for _, dependency in value.depending_on do
+			if dependency.state == "dirty" then
+				refresh(dependency :: ReactiveNode<any>)
+			end
+			if dependency.last_evaluation > value.last_run then
+				break
+			end
+		end
+
+		if value.state == "dirty" then
+			refresh(value)
+		end
 	end
-	table.clear(pending_eval)
+
+	processing_node[thread] = scope
 end
 
 graph = {
 	-- re-exports of local utilities
 	get_scope = get_scope,
 	set_scope = set_scope,
+	forget_thread = forget_thread,
 
 	flush_cleanups = flush_cleanups,
 	destroy_owned = destroy_owned,
@@ -430,6 +475,8 @@ function graph.flush_deferred_nodes()
 	end
 
 	table.clear(deferred_nodes)
+
+	deferred_nodes, deferred_again = deferred_again, deferred_nodes
 end
 
 function graph.create_reactive_node<T>(
@@ -441,6 +488,7 @@ function graph.create_reactive_node<T>(
 	local node: ReactiveNode<T> = {
 		parent = parent,
 		last_evaluation = bump_version(),
+		last_run = 0,
 
 		effect = effect,
 		evaluation = evaluation,
@@ -534,7 +582,7 @@ function graph.assert_stable_parent<T>(): StableNode<T>
 
 	if not scope then
 		error(`cannot call {debug.info(2, "n")} without a parent scope`, 2)
-	elseif scope.effect ~= false then
+	elseif scope.effect ~= false and not scope.untracked then
 		error(
 			`cannot call {debug.info(2, "n")} while the parent scope is reactive - this might be a component. consider using untrack() while creating the components.`,
 			2

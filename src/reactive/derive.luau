@@ -6,6 +6,11 @@ local function derive<T>(source: types.Effect<T>): types.Readable<T>
 	local node = graph.create_reactive_node(graph.assert_stable_parent(), source, "lazy")
 
 	local function evaluate()
+		if node.state == "clean" then
+			graph.push_dependency(node)
+			return node.cached_value
+		end
+
 		local result = graph.evaluate_node(node)
 
 		return if result.success then result.value else error(result, 0)

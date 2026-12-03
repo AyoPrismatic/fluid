@@ -32,10 +32,29 @@ local function fail<T>(value: T, trace: string): FailResult<T>
 	}, metatable)
 end
 
+-- errors that untrack() passes on would lose the trace of the function that failed
+local kept: { err: unknown, trace: string }?
+local function keep_trace(err: unknown): unknown
+	if not kept or kept.err ~= err then
+		kept = { err = err, trace = debug.traceback(nil, 2) }
+	end
+	return err
+end
+
+--- The trace of an error that untrack() passed on, for its first reader
+local function take_trace(err: unknown): string?
+	-- the error can have text around it when it comes from another thread
+	local trace = if kept and string.find(tostring(err), tostring(kept.err), 1, true)
+		then kept.trace
+		else nil
+	kept = nil
+	return trace
+end
+
 local function call<OK, T...>(fn: (T...) -> OK, ...: T...): Identity<OK, unknown>
 	local success, value: any = xpcall(fn, function(err: string)
-		local message = string.gsub(tostring(err), "^.+:%d+:%s*", "")
-		local trace = debug.traceback(nil, 2)
+		local message = string.gsub(tostring(err), "^.-:%d+:%s*", "", 1)
+		local trace = take_trace(err) or debug.traceback(nil, 2)
 
 		return {
 			message = message,
@@ -52,6 +71,8 @@ end
 
 return {
 	call = call,
+	keep_trace = keep_trace,
+	take_trace = take_trace,
 	fail = fail,
 	ok = ok,
 }

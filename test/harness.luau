@@ -136,16 +136,20 @@ function task.wait(dt)
 end
 
 function task.cancel(thread)
-	for _, list in { S.deferred, S.timers } do
-		for _, item in list do
-			if item.thread == thread then
-				item.cancelled = true
-			end
-		end
-	end
 	local status = coroutine.status(thread)
 	if status == "running" or status == "normal" then
 		error("cannot cancel thread", 2)
+	end
+	for _, item in S.deferred do
+		if item.thread == thread then
+			item.cancelled = true
+		end
+	end
+	for i = #S.timers, 1, -1 do
+		if S.timers[i].thread == thread then
+			S.timers[i].cancelled = true -- it can be due in this step
+			table.remove(S.timers, i)
+		end
 	end
 	coroutine.close(thread)
 end

@@ -1,4 +1,5 @@
 local graph = require("./graph")
+local result = require("../result")
 
 local function untrack<T>(source: () -> T): T
 	local scope = graph.get_scope()
@@ -6,13 +7,12 @@ local function untrack<T>(source: () -> T): T
 		return source()
 	end
 
-	-- temporarily unbind effect
-	local effect = scope.effect
-	scope.effect = false :: any
+	local previous = scope.untracked
+	scope.untracked = true
 
-	local ok, value = pcall(source)
+	local ok, value = xpcall(source, result.keep_trace)
 
-	scope.effect = effect
+	scope.untracked = previous
 
 	if not ok then
 		error(value, 0)

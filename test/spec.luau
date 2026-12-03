@@ -578,7 +578,7 @@ local function logged_effect(read)
 	return log
 end
 
-known("bug/effects-of-lists", "updates are missed", scoped(function()
+test("bug/effects-of-lists", scoped(function()
 	for _, name in { "for_keys", "for_values" } do
 		local input = source({ a = "x", b = "y" })
 		local out = fluid[name](input, function(value)
@@ -594,7 +594,7 @@ known("bug/effects-of-lists", "updates are missed", scoped(function()
 	end
 end))
 
-known("bug/effects-of-derives-that-write", "updates are missed", scoped(function()
+test("bug/effects-of-derives-that-write", scoped(function()
 	local s, other = source(1), source(0)
 	local d = fluid.derive(function()
 		other(s())
@@ -622,7 +622,7 @@ known("bug/effects-of-derives-that-write", "updates are missed", scoped(function
 	deepEq(log, { "A", "B", "A" })
 end))
 
-known("bug/unchanged-derives-are-dependencies", "lost", scoped(function()
+test("bug/unchanged-derives-are-dependencies", scoped(function()
 	local s = source(1)
 	local positive = fluid.derive(function()
 		return s() > 0
@@ -639,7 +639,7 @@ known("bug/unchanged-derives-are-dependencies", "lost", scoped(function()
 end))
 
 -- random graphs of derives, effects and deferred effects against plain functions
-known("bug/random-graphs", "15 of 3000 differ", function()
+test("bug/random-graphs", function()
 	local wrong = {}
 	for seed = 1, 1000 do
 		math.randomseed(seed)
@@ -711,7 +711,7 @@ known("bug/random-graphs", "15 of 3000 differ", function()
 	eq(#wrong, 0, `seed {wrong[1]}`)
 end)
 
-known("bug/a-cleanup-that-throws", "breaks all later writes", scoped(function()
+test("bug/a-cleanup-that-throws", scoped(function()
 	local a, b, runs, cleaned = source(1), source(1), 0, 0
 	fluid.effect(function()
 		a()
@@ -780,7 +780,7 @@ known("bug/the-render-loop-survives-errors", "stops for good", function()
 	eq(math.abs(value() - 100) < 1, true, tostring(value()))
 end)
 
-known("bug/derives-that-fail-first", "never tracked", scoped(function()
+test("bug/derives-that-fail-first", scoped(function()
 	local s = source(0)
 	local d = fluid.derive(function()
 		if s() == 0 then
@@ -800,7 +800,7 @@ known("bug/derives-that-fail-first", "never tracked", scoped(function()
 	eq(seen, 2)
 end))
 
-known("bug/unneeded-derives-stay-asleep", "run with a nil", scoped(function()
+test("bug/unneeded-derives-stay-asleep", scoped(function()
 	local item = source({ name = "x" })
 	local name = fluid.derive(function()
 		return item().name
@@ -816,7 +816,7 @@ known("bug/unneeded-derives-stay-asleep", "run with a nil", scoped(function()
 	eq(#warnings, 0, warnings[1])
 end))
 
-known("bug/inner-derives-are-no-dependency", "an extra run", scoped(function()
+test("bug/inner-derives-are-no-dependency", scoped(function()
 	local s, t, runs = source(1), source(false), 0
 	local inner = fluid.derive(function()
 		return s()
@@ -838,7 +838,7 @@ known("bug/inner-derives-are-no-dependency", "an extra run", scoped(function()
 	eq(runs, 2)
 end))
 
-known("bug/writes-in-untrack", "lost", scoped(function()
+test("bug/writes-in-untrack", scoped(function()
 	local s = source(1)
 	fluid.effect(function()
 		if s() < 4 then
@@ -864,7 +864,7 @@ known("bug/writes-in-untrack", "lost", scoped(function()
 	eq(value(), 20)
 end))
 
-known("bug/deferred-writes-its-own-dependency", "lost", scoped(function()
+test("bug/deferred-writes-its-own-dependency", scoped(function()
 	local s = source(1)
 	fluid.deferred(function()
 		if s() < 4 then
@@ -877,7 +877,7 @@ known("bug/deferred-writes-its-own-dependency", "lost", scoped(function()
 	eq(s(), 4)
 end))
 
-known("bug/untrack-keeps-the-stack", "starts at untrack", scoped(function()
+test("bug/untrack-keeps-the-stack", scoped(function()
 	local function failing_function()
 		error("inner")
 	end
@@ -891,7 +891,7 @@ known("bug/untrack-keeps-the-stack", "starts at untrack", scoped(function()
 	eq(string.find(warnings[1], "failing_function", 1, true) ~= nil, true, warnings[1])
 end))
 
-known("bug/errors-of-effects-that-destroy-themselves", "lost", function()
+test("bug/errors-of-effects-that-destroy-themselves", function()
 	local s = source(1)
 	local warnings = warned(function()
 		root(function(destroy)
@@ -921,7 +921,7 @@ known("bug/errors-of-effects-that-destroy-themselves", "lost", function()
 	eq(value(), 5)
 end)
 
-known("bug/a-derive-that-reads-itself", "nil in development mode", scoped(function()
+test("bug/a-derive-that-reads-itself", scoped(function()
 	local d
 	d = fluid.derive(function()
 		return d()
@@ -942,7 +942,7 @@ known("bug/a-derive-that-reads-itself", "nil in development mode", scoped(functi
 	end)
 end))
 
-known("bug/an-async-hides-its-own-scope", "can't cancel itself", scoped(function()
+test("bug/an-async-hides-its-own-scope", scoped(function()
 	local ready = source(false)
 	local view = fluid.show(function()
 		return not ready()
@@ -988,7 +988,7 @@ local function alive(weak)
 	return n
 end
 
-known("bug/leaks", "cancelled threads and nested roots", scoped(function()
+test("bug/leaks", scoped(function()
 	local id, threads, roots = source(0), setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
 	local destroy = root(function()
 		fluid.async(function()
@@ -1144,7 +1144,7 @@ known("bug/tags-are-shared", "removed too early", scoped(function()
 	eq(frame:HasTag("Before"), true)
 end))
 
-known("bug/messages-with-colons", "cut", scoped(function()
+test("bug/messages-with-colons", scoped(function()
 	local warnings = warned(function()
 		fluid.effect(function()
 			error("event at 10:30: nothing to do")

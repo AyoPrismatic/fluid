@@ -1,3 +1,5 @@
+local result = require("../result")
+
 export type Error = {
 	trace: string,
 	message: string,
@@ -13,7 +15,7 @@ local function no_yield<I..., O...>(callback: (I...) -> O..., ...: I...): (threa
 	local ok = table.remove(output, 1)
 
 	if not ok then
-		local trace = debug.traceback(co)
+		local trace = result.take_trace(output[1]) or debug.traceback(co)
 		error(`failed to run thread: {output[1]}\ntrace:\n{trace}`, 1)
 	end
 

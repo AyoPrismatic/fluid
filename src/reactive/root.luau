@@ -5,14 +5,19 @@ local refs: { [graph.Node<any>]: true? } = {}
 
 local function root<T...>(fn: (destroy: types.Cleanup) -> T...): (types.Cleanup, T...)
 	graph.set_group(graph.new_group("root"))
-	local node = graph.create_stable_node(graph.get_scope())
+	local parent = graph.get_scope()
+	local node = graph.create_stable_node(parent)
 
-	-- prevent gc of root node
-	refs[node] = true
+	-- prevent gc of root node, a parent does that itself
+	if not parent then
+		refs[node] = true
+	end
 
+	local destroyed = false
 	local function destroy()
-		assert(refs[node], "root already destroyed")
+		assert(not destroyed, "root already destroyed")
 
+		destroyed = true
 		refs[node] = nil
 
 		graph.destroy(node)
@@ -25,8 +30,13 @@ local function root<T...>(fn: (destroy: types.Cleanup) -> T...): (types.Cleanup,
 		return nil
 	end, destroy)
 
-	if not result.success then
+	if destroyed then -- by fn, which may have created more since
+		graph.destroy(node)
+	elseif not result.success then
 		destroy()
+	end
+
+	if not result.success then
 		error(result)
 	end
 	graph.clear_group()
