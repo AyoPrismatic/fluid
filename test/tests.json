@@ -1,7 +1,7 @@
 {
-	"passed": 59,
+	"passed": 58,
 	"failed": 0,
-	"known_failures": 0,
+	"known_failures": 1,
 	"tests": [
 		{"id": "source/read-write", "status": "pass"},
 		{"id": "effect/runs-and-cleans-up", "status": "pass"},
@@ -55,7 +55,7 @@
 		{"id": "bug/delays-end-with-their-parent", "status": "pass"},
 		{"id": "bug/transforms-that-fail", "status": "pass"},
 		{"id": "bug/an-interval-that-stops-in-its-step", "status": "pass"},
-		{"id": "bug/interval-rate", "status": "pass"},
+		{"id": "decision/interval-rate", "status": "known_failure", "note": "the upstream test 'micro last evaulations' wants an exact period to be skipped"},
 		{"id": "bug/controls-of-destroyed-scopes", "status": "pass"},
 		{"id": "bug/show-false", "status": "pass"},
 		{"id": "bug/tags-are-shared", "status": "pass"},

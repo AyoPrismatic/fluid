@@ -4,6 +4,8 @@ local scheduler = require("../scheduler")
 local types = require("../reactive/types")
 local untrack = require("../reactive/untrack")
 
+local dev_mode = _G.__DEV__ == true
+
 type PropertyPair<T> = {
 	tag: "property",
 	name: string,
@@ -54,7 +56,9 @@ local function get_property(inst: Instance, property: string): any
 end
 
 local function bind_property<T>(inst: Instance, property: string, value: types.Readable<T>)
-	graph.set_group(graph.new_group(`bind "{property}"`))
+	if dev_mode then
+		graph.set_group(graph.new_group(`bind "{property}"`))
+	end
 	local property_node = graph.create_reactive_node(graph.assert_stable_parent(), function()
 		set_property(inst, property, value())
 		return nil

@@ -5,6 +5,60 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## ayoprismatic/fluid 1.0.0
+
+Fork of `ffrostfall/fluid@0.6.5` (8ac9cfd). Same public API. Every fix has a test in `test/spec.luau`
+(`lune run test/spec`, also with `DEV=1`). The upstream suite passes completely (2 of its 125 cases failed before). Not
+tested in Studio.
+
+### Changed
+
+- `_G.__DEV__` is on in Studio and off in live games by default. It was the other way around, so live games paid for the
+  debugging checks, and effects that yield are reported in Studio now.
+
+### Fixed: reactive graph
+
+- Effects that read `for_keys`, `for_values`, `switch_delay` or a derive that writes a source missed updates.
+- Derives that were read while unchanged, or failed at the first read, were not tracked. Random graphs of derives and
+  effects now always agree with plain functions (1000 in the spec).
+- A `cleanup` that throws broke every later write, the deferred queue and `destroy()`. It is reported, the rest goes on.
+- An error in a step ended all animation for good.
+- Derives that an effect no longer needs ran anyway, often with a nil. What a derive reads inside was a dependency of its
+  reader.
+- Writes to the own dependency in `untrack()` or a deferred effect were lost. An error in `untrack()` turned tracking off,
+  and lost its trace.
+- Destroyed effects, springs, lerps and asyncs could run or start again. Delayed removals end with their parent.
+- An `async` could not destroy its own scope. Cancelled asyncs and nested roots stayed in memory.
+- `root` returned only its first value. Errors after `destroy()` in a root or an effect were lost.
+- A derive that reads itself returned nil in development mode.
+- Error messages with a colon and a number were cut.
+
+### Fixed: instances and animation
+
+- Springs with a damping above 1 moved wrongly, and springs moving downwards stopped at their target.
+- A `lerp` with a duration of 0 never ended.
+- Children that came back after a nil were not shown. A child that moved to another container was removed from it.
+- `for_keys` and `for_values` made entries with the value `false` again each time. Transforms that fail left live effects.
+- `show` with `false` as the second option returned nil.
+- `tags` removed tags that another binding wanted, or that were there before.
+- An interval that stopped in its own step made the next one skip that frame. In development mode, an interval that fails
+  warns once per 10 seconds.
+- Types: `ImageHandleAdornment`, `SphereHandleAdornment`, the callbacks of `show_delay`.
+
+### Faster (medians of offline Lune runs against 0.6.5)
+
+- Reading a source -29%, a clean derive -68%. Writing a source nobody reads -41%.
+- 1 source with 100 effects -30%, a chain of 50 derives -18%, `for_values` -25 to -34%.
+- Creating and destroying 500 labels -25 to -28%, 200 moving springs -21 to -25%.
+
+### Not changed
+
+- Static properties and children are set with `task.defer`, so they are missing right after `create`, and overwrite
+  what was set in between.
+- `interval` skips an exact period and drops the rest of a period. An upstream test wants that.
+- `action` ignores its priority. Colors are animated with Oklab formulas for linear light on encoded colors.
+- Reads of a derive after its scope was destroyed return the last value.
+
 ## 0.6.5
 
 ### Changed

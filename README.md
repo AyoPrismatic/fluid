@@ -1,3 +1,13 @@
+> **AI-improved fork.** This is `ayoprismatic/fluid`, a fork of [Fluid](https://github.com/ffrostfall/fluid) by ffrostfall.
+> Its changes were made with AI assistance (Claude) and checked against the upstream suite and an offline spec (`test/spec.luau`).
+> It is not affiliated with or endorsed by the upstream author. For the original package, use `ffrostfall/fluid` on Wally.
+>
+> ```toml
+> Fluid = "ayoprismatic/fluid@^1.0.0"
+> ```
+>
+> Every change is listed in [CHANGELOG.md](CHANGELOG.md).
+
 # fluid
 
 ---

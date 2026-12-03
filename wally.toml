@@ -1,8 +1,11 @@
 [package]
-name = "ffrostfall/fluid"
-version = "0.6.5"
+name = "ayoprismatic/fluid"
+description = "AI-improved fork of Fluid (ffrostfall/fluid). Changes were made with AI assistance; not affiliated with or endorsed by the upstream author."
+version = "1.0.0"
 registry = "https://github.com/UpliftGames/wally-index"
 license = "MIT"
+authors = ["ffrostfall (original Fluid)", "AyoPrismatic (fork, AI-assisted improvements)"]
+repository = "https://github.com/AyoPrismatic/fluid"
 
 realm = "shared"
 exclude = [
@@ -12,6 +15,8 @@ exclude = [
 	"docs",
 	"node_modules",
 	"tests",
+	"types",
+	"vendor",
 	"test",
 	".gitattributes",
 	".gitignore",

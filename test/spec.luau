@@ -1081,7 +1081,7 @@ test("bug/an-interval-that-stops-in-its-step", scoped(function()
 	eq(n, 2)
 end))
 
-test("bug/interval-rate", scoped(function()
+known("decision/interval-rate", "the upstream test 'micro last evaulations' wants an exact period to be skipped", scoped(function()
 	local n, total = -1, 0
 	fluid.interval(function(dt)
 		n += 1

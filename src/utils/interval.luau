@@ -17,22 +17,18 @@ local function interval<T>(func: (dt: number) -> T, hz: number?, offset: number?
 		initial_value = func(0)
 	end
 	local node = graph.create_source_node(initial_value)
-	-- the time since the last call, and since the last period ended
-	local passed, since_period = offset and -offset or 0, offset and -offset or 0
+	local last_eval = offset and -offset or 0
 
 	graph.clear_group()
 
 	local function on_render(dt: number)
 		if hz ~= nil then
-			passed += dt
-			since_period += dt
-			-- a little less is enough, the frame times don't add up exactly
-			if since_period < 1 / hz - 1e-9 then
+			last_eval += dt
+			if last_eval <= 1 / hz then
 				return
 			end
-			dt = passed
-			passed = 0
-			since_period = math.max(since_period - 1 / hz, 0) % (1 / hz)
+			dt = last_eval
+			last_eval = 0
 		end
 
 		local new_value

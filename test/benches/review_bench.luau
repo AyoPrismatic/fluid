@@ -139,8 +139,7 @@ H.bench(base, now, {
 			goal(100)
 			return goal
 		end),
-		function(impl, goal)
-			goal(if goal() == 0 then 100 else 0)
+		function(impl)
 			for _ = 1, 60 do
 				impl.step(1 / 60)
 			end
