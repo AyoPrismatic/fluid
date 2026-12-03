@@ -36,7 +36,7 @@ export type Source<T> = types.Source<T>
 export type Action = action.Identity
 export type PropertiesFor<T> = create.PropertiesFor<T>
 
-local scheduler_thread: thread? = nil
+local scheduler_connection: RBXScriptConnection? = nil
 
 local function step(delta_time: number)
 	-- This will call intervals
@@ -53,13 +53,7 @@ end
 if game then
 	local RunService = game:GetService("RunService")
 
-	scheduler_thread = task.spawn(function()
-		while true do
-			local delta_time = RunService.PreRender:Wait()
-
-			step(delta_time)
-		end
-	end)
+	scheduler_connection = RunService.PreRender:Connect(step)
 end
 
 local fluid = {}
@@ -99,9 +93,9 @@ fluid.spring = spring.create
 
 -- Scheduling
 fluid.provide_scheduler = function(): (delta_time: number) -> ()
-	if scheduler_thread then
-		task.cancel(scheduler_thread)
-		scheduler_thread = nil
+	if scheduler_connection then
+		scheduler_connection:Disconnect()
+		scheduler_connection = nil
 	end
 
 	return step

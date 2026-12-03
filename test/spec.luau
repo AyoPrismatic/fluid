@@ -750,7 +750,7 @@ test("bug/a-cleanup-that-throws", scoped(function()
 	eq(#warnings >= 3, true, "reported")
 end))
 
-known("bug/the-render-loop-survives-errors", "stops for good", function()
+test("bug/the-render-loop-survives-errors", function()
 	local alone = load(process.env.DEV ~= nil) -- keeps its own loop
 	local goal, value
 	warned(function()

@@ -1,7 +1,7 @@
 {
-	"passed": 50,
+	"passed": 51,
 	"failed": 0,
-	"known_failures": 9,
+	"known_failures": 8,
 	"tests": [
 		{"id": "source/read-write", "status": "pass"},
 		{"id": "effect/runs-and-cleans-up", "status": "pass"},
@@ -40,7 +40,7 @@
 		{"id": "bug/unchanged-derives-are-dependencies", "status": "pass"},
 		{"id": "bug/random-graphs", "status": "pass"},
 		{"id": "bug/a-cleanup-that-throws", "status": "pass"},
-		{"id": "bug/the-render-loop-survives-errors", "status": "known_failure", "note": "stops for good"},
+		{"id": "bug/the-render-loop-survives-errors", "status": "pass"},
 		{"id": "bug/derives-that-fail-first", "status": "pass"},
 		{"id": "bug/unneeded-derives-stay-asleep", "status": "pass"},
 		{"id": "bug/inner-derives-are-no-dependency", "status": "pass"},

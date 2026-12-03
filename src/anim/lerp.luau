@@ -73,17 +73,23 @@ end
 
 function lerp.step(delta_time: number)
 	for output, data in active_animations do
+		-- it comes back below, if nothing throws
+		active_animations[output] = nil
+
 		data.time_passed += delta_time
 		local kind = typeof(output.cached_value)
 		local fn = lerp_functions[kind]
 		local takes = read(data.takes)
 		local t = if takes <= 0 then 1 else math.clamp(data.time_passed / takes, 0, 1)
 
-		if t == 1 then
-			active_animations[output] = nil
+		if not fn then
+			error(`cannot lerp {kind}`, 0)
 		end
 
 		local interpolated = fn(data.start, data.goal, t)
+		if t < 1 then
+			active_animations[output] = data
+		end
 		graph.update_source_node(output, interpolated)
 	end
 end
