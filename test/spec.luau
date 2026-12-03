@@ -959,7 +959,7 @@ test("bug/an-async-hides-its-own-scope", scoped(function()
 	deepEq(log, { "loading", "done" })
 end))
 
-known("bug/a-child-between-two-containers", "unparented by the old one", scoped(function()
+test("bug/a-child-between-two-containers", scoped(function()
 	local where, item = source("one"), create("Frame")({ Name = "item" })
 	local containers = {}
 	for _, name in { "one", "two" } do

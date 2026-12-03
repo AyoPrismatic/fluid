@@ -73,6 +73,13 @@ local function bind_event(inst: Instance, event_name: string, func: <T...>(T...)
 	end)
 end
 
+local function remove_child(child: Instance, inst: Instance)
+	-- another container can have taken it
+	if child.Parent == inst then
+		child.Parent = nil
+	end
+end
+
 type Result = Instance | { Result } | () -> Result
 
 local function reactive_child_effect(
@@ -89,7 +96,7 @@ local function reactive_child_effect(
 
 	if not source_result then
 		for old_inst in current_child_set do
-			old_inst.Parent = nil
+			remove_child(old_inst, inst)
 		end
 		table.clear(current_child_set)
 
@@ -119,7 +126,7 @@ local function reactive_child_effect(
 
 			graph.push_cleanup(graph.get_scope(), function()
 				for child in children.current do
-					child.Parent = nil
+					remove_child(child, inst)
 				end
 			end)
 
@@ -136,7 +143,7 @@ local function reactive_child_effect(
 	process_child(source_result)
 
 	for child in current_child_set do
-		child.Parent = nil
+		remove_child(child, inst)
 	end
 
 	table.clear(current_child_set)
