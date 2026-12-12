@@ -1245,4 +1245,32 @@ test("graph/fanout-with-duplicate-edges", scoped(function()
 	end
 end))
 
+test("graph/writes-inside-a-fanout", scoped(function()
+	local a, b, c, seen = source(0), source(0), source(0), {}
+	local function watch(name, s)
+		seen[name] = {}
+		fluid.effect(function()
+			table.insert(seen[name], s())
+		end)
+	end
+	-- Nested writes during cleanup and evaluation must leave the outer queue intact.
+	watch("a1", a)
+	fluid.effect(function()
+		local value = a()
+		b(value)
+		fluid.cleanup(function()
+			c(value + 1)
+		end)
+	end)
+	watch("a2", a)
+	watch("b1", b)
+	watch("b2", b)
+	watch("c", c)
+	a(1)
+	a(2)
+	for _, name in { "a1", "a2", "b1", "b2", "c" } do
+		deepEq(seen[name], { 0, 1, 2 })
+	end
+end))
+
 H.finish("test/tests.json")

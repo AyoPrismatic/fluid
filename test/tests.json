@@ -1,5 +1,5 @@
 {
-	"passed": 61,
+	"passed": 62,
 	"failed": 0,
 	"known_failures": 1,
 	"tests": [
@@ -64,6 +64,7 @@
 		{"id": "graph/unchanged-inputs-don't-rerun", "status": "pass"},
 		{"id": "graph/fanout-runs-each-once", "status": "pass"},
 		{"id": "graph/repeated-and-dropped-dependencies", "status": "pass"},
-		{"id": "graph/fanout-with-duplicate-edges", "status": "pass"}
+		{"id": "graph/fanout-with-duplicate-edges", "status": "pass"},
+		{"id": "graph/writes-inside-a-fanout", "status": "pass"}
 	]
 }
