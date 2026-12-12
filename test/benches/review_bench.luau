@@ -25,6 +25,26 @@ local function rooted(setup)
 	end
 end
 
+local function fanout(effects, writes)
+	return {
+		`1 source, {effects} effects, {writes} writes`,
+		rooted(function(fluid)
+			local source = fluid.source(0)
+			for _ = 1, effects do
+				fluid.effect(function()
+					source()
+				end)
+			end
+			return source
+		end),
+		function(_, source)
+			for i = 1, writes do
+				source(i)
+			end
+		end,
+	}
+end
+
 H.bench(base, now, {
 	{
 		"read a source x100000",
@@ -48,23 +68,8 @@ H.bench(base, now, {
 			end
 		end,
 	},
-	{
-		"1 source, 100 effects, 200 writes",
-		rooted(function(fluid)
-			local source = fluid.source(0)
-			for _ = 1, 100 do
-				fluid.effect(function()
-					source()
-				end)
-			end
-			return source
-		end),
-		function(_, source)
-			for i = 1, 200 do
-				source(i)
-			end
-		end,
-	},
+	fanout(100, 200),
+	fanout(1000, 20),
 	{
 		"derive chain of 50, 200 writes",
 		rooted(function(fluid)

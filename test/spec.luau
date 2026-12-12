@@ -1185,4 +1185,64 @@ test("graph/unchanged-inputs-don't-rerun", scoped(function()
 	eq(runs <= 2, true, tostring(runs))
 end))
 
+test("graph/fanout-runs-each-once", scoped(function()
+	local s, seen = source(0), {}
+	for i = 1, 5 do
+		seen[i] = {}
+		root(function(destroy)
+			fluid.effect(function()
+				table.insert(seen[i], s())
+				if i == 3 and s() == 2 then
+					destroy()
+				end
+			end)
+		end)
+	end
+	for value = 1, 4 do
+		s(value)
+	end
+	for i = 1, 5 do
+		deepEq(seen[i], if i == 3 then { 0, 1, 2 } else { 0, 1, 2, 3, 4 })
+	end
+end))
+
+test("graph/repeated-and-dropped-dependencies", scoped(function()
+	local a, b, both, runs, seen = source(1), source(1), source(true), 0, nil
+	fluid.effect(function()
+		runs += 1
+		seen = if both() then a() + a() + b() + a() else b()
+	end)
+	local function write(s, value, expected_runs, expected)
+		s(value)
+		deepEq({ runs, seen }, { expected_runs, expected })
+	end
+	write(a, 2, 2, 7)
+	write(b, 2, 3, 8)
+	write(both, false, 4, 2)
+	write(a, 3, 4, 2) -- dropped, however often it was read
+	write(b, 3, 5, 3)
+	write(both, true, 6, 12)
+	write(a, 4, 7, 15)
+end))
+
+test("graph/fanout-with-duplicate-edges", scoped(function()
+	local a, b, log = source(0), source(0), {}
+	for i = 1, 5 do
+		fluid.effect(function()
+			a()
+			if i == 2 then
+				b()
+				a()
+			end
+			table.insert(log, i)
+		end)
+	end
+	-- Removing the first matching edge determines the order on the next write.
+	for value, expected in { "12345", "41325", "24135", "32415" } do
+		table.clear(log)
+		a(value)
+		eq(table.concat(log), expected)
+	end
+end))
+
 H.finish("test/tests.json")

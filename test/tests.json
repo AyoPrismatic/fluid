@@ -1,5 +1,5 @@
 {
-	"passed": 58,
+	"passed": 61,
 	"failed": 0,
 	"known_failures": 1,
 	"tests": [
@@ -61,6 +61,9 @@
 		{"id": "bug/tags-are-shared", "status": "pass"},
 		{"id": "bug/messages-with-colons", "status": "pass"},
 		{"id": "graph/glitch-free-diamond", "status": "pass"},
-		{"id": "graph/unchanged-inputs-don't-rerun", "status": "pass"}
+		{"id": "graph/unchanged-inputs-don't-rerun", "status": "pass"},
+		{"id": "graph/fanout-runs-each-once", "status": "pass"},
+		{"id": "graph/repeated-and-dropped-dependencies", "status": "pass"},
+		{"id": "graph/fanout-with-duplicate-edges", "status": "pass"}
 	]
 }
