@@ -2,6 +2,8 @@
 > Its changes were made with AI assistance (Claude) and checked against the upstream suite and an offline spec (`test/spec.luau`).
 > It is not affiliated with or endorsed by the upstream author. For the original package, use `ffrostfall/fluid` on Wally.
 >
+> The repository targets `1.0.1` (unpublished). The Wally range below accepts both `1.0.0` and `1.0.1`.
+>
 > ```toml
 > Fluid = "ayoprismatic/fluid@^1.0.0"
 > ```
