@@ -205,8 +205,8 @@ local function push_dependency<T>(node: SourceNode<T> | ReactiveNode<T>)
 	table.insert(depending_on, node)
 end
 
-local function find_and_swap_pop<T>(t: { T }, v: T)
-	local i = table.find(t, v) :: number
+local function find_and_swap_pop<T>(t: { T }, v: T, hint: number?)
+	local i = if hint and rawequal(t[hint], v) then hint else table.find(t, v) :: number
 	local n = #t
 	t[i] = t[n]
 	t[n] = nil
@@ -228,13 +228,13 @@ local function flush_cleanups<T>(node: Node<T>)
 	end
 end
 
-local function remove_dependencies<T>(node: Node<T>)
+local function remove_dependencies<T>(node: Node<T>, hint: number?)
 	if not node.depending_on then -- a stable node
 		return
 	end
 
-	for idx, dependency in node.depending_on do
-		find_and_swap_pop(dependency.dependents, node)
+	for _, dependency in node.depending_on do
+		find_and_swap_pop(dependency.dependents, node, hint)
 	end
 	table.clear(node.depending_on)
 end
@@ -276,7 +276,7 @@ local function is_similar(a: unknown, b: unknown): boolean
 end
 
 --- Runs the effect of a dirty node if one of its dependencies changed. Returns the failure, if there is one.
-local function refresh<T>(node: ReactiveNode<T>): result.Identity<T, string>?
+local function refresh<T>(node: ReactiveNode<T>, hint: number?): result.Identity<T, string>?
 	local changed = #node.depending_on == 0
 	for _, dependency in node.depending_on do
 		if dependency.state == "dirty" then
@@ -306,7 +306,9 @@ local function refresh<T>(node: ReactiveNode<T>): result.Identity<T, string>?
 
 	flush_cleanups(node)
 	destroy_owned(node)
-	remove_dependencies(node)
+	-- A direct subscriber often occupies its pending index. With multiple reads
+	-- the same edge can occur twice, so preserve the first-match removal order.
+	remove_dependencies(node, if hint and #node.depending_on == 1 then hint else nil)
 
 	local started = version
 	node.state = coroutine.running()
@@ -418,7 +420,7 @@ local function invalidate<T>(node: ReactiveNode<T> | SourceNode<T>)
 	local scope = processing_node[thread]
 	processing_node[thread] = nil
 
-	for _, value in pending do
+	for index, value in pending do
 		if value.state ~= "dirty" or not value.effect then
 			continue
 		end
@@ -434,7 +436,7 @@ local function invalidate<T>(node: ReactiveNode<T> | SourceNode<T>)
 		end
 
 		if value.state == "dirty" then
-			refresh(value)
+			refresh(value, index)
 		end
 	end
 
